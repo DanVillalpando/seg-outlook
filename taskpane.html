@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seguimiento CCOPS</title>
+<script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 13px; margin: 0; padding: 14px; color: #1f1f1f; }
+  h1 { font-size: 16px; margin: 0 0 4px; color: #13322b; }
+  p.sub { margin: 0 0 14px; color: #605e5c; font-size: 12px; }
+  label { display: block; font-weight: 600; margin: 12px 0 4px; }
+  select, input, textarea { width: 100%; padding: 6px 8px; font: inherit; border: 1px solid #8a8886; border-radius: 4px; }
+  textarea { resize: vertical; min-height: 70px; }
+  .count { text-align: right; font-size: 11px; color: #605e5c; margin-top: 2px; }
+  button { margin-top: 16px; width: 100%; padding: 9px; font: inherit; font-weight: 600; color: #fff; background: #13322b; border: 0; border-radius: 4px; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  .msg { margin-top: 12px; padding: 8px 10px; border-radius: 4px; display: none; }
+  .msg.err { display: block; background: #fde7e9; color: #a4262c; }
+  .msg.ok  { display: block; background: #dff6dd; color: #107c10; }
+</style>
+</head>
+<body>
+  <h1>Seguimiento [SEG]</h1>
+  <p class="sub">Llena los datos y presiona Insertar. Se agregan el asunto y el bloque que lee el flujo.</p>
+
+  <label for="titulo">Título del asunto</label>
+  <input id="titulo" maxlength="120" placeholder="Ej. Integración de la MARI 2027">
+
+  <label for="tipo">Tipo de asunto</label>
+  <select id="tipo"></select>
+
+  <label for="accion">Acción de obra</label>
+  <select id="accion"></select>
+
+  <label for="prioridad">Prioridad</label>
+  <select id="prioridad"></select>
+
+  <label for="fecha">Fecha límite</label>
+  <input id="fecha" type="date">
+
+  <label for="resumen">Resumen</label>
+  <textarea id="resumen" maxlength="300" placeholder="Qué se solicita y a quién, en una o dos oraciones."></textarea>
+  <div class="count"><span id="cuenta">0</span>/300</div>
+
+  <button id="btnInsertar" disabled>Insertar en el correo</button>
+  <div id="msg" class="msg"></div>
+
+<script>
+/* ============================================================
+   CATÁLOGOS — edita aquí. Usa EXACTAMENTE los valores
+   de la app de la UIPECI (son provisionales).
+   ============================================================ */
+const CATALOGOS = {
+  tipo:      ["Solicitud de información", "Solicitud de revisión", "Requerimiento de documentación", "Seguimiento"],
+  accion:    ["N/A"],
+  prioridad: ["Alta", "Media", "Baja"]
+};
+
+const $ = id => document.getElementById(id);
+
+function llenar(id, valores, conVacio) {
+  const sel = $(id);
+  sel.innerHTML = conVacio ? '<option value="">Selecciona…</option>' : "";
+  valores.forEach(v => {
+    const o = document.createElement("option");
+    o.value = v; o.textContent = v;
+    sel.appendChild(o);
+  });
+}
+
+function escapar(t) {
+  return t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function mensaje(texto, tipo) {
+  const m = $("msg");
+  m.textContent = texto;
+  m.className = "msg " + tipo;
+}
+
+function aDdMmAaaa(iso) {           // "2026-12-05" -> "05/12/2026"
+  const [a, m, d] = iso.split("-");
+  return `${d}/${m}/${a}`;
+}
+
+Office.onReady(() => {
+  llenar("tipo", CATALOGOS.tipo, true);
+  llenar("accion", CATALOGOS.accion, false);
+  llenar("prioridad", CATALOGOS.prioridad, true);
+
+  $("resumen").addEventListener("input", () => { $("cuenta").textContent = $("resumen").value.length; });
+
+  // Prellenar el título con el asunto actual (sin [SEG] ni RE/RV)
+  const item = Office.context.mailbox.item;
+  item.subject.getAsync(r => {
+    if (r.status === Office.AsyncResultStatus.Succeeded && r.value) {
+      $("titulo").value = r.value.replace(/^(RE|RV|FW):\s*/i, "").replace("[SEG]", "").trim();
+    }
+  });
+
+  $("btnInsertar").disabled = false;
+  $("btnInsertar").onclick = insertar;
+});
+
+function insertar() {
+  const item = Office.context.mailbox.item;
+  const datos = {
+    titulo:    $("titulo").value.trim(),
+    tipo:      $("tipo").value,
+    accion:    $("accion").value || "N/A",
+    prioridad: $("prioridad").value,
+    fecha:     $("fecha").value,
+    resumen:   $("resumen").value.trim().replace(/\s+/g, " ")   // una sola línea
+  };
+
+  const faltan = [];
+  if (!datos.titulo)    faltan.push("título");
+  if (!datos.tipo)      faltan.push("tipo de asunto");
+  if (!datos.prioridad) faltan.push("prioridad");
+  if (!datos.fecha)     faltan.push("fecha límite");
+  if (!datos.resumen)   faltan.push("resumen");
+  if (faltan.length) { mensaje("Falta: " + faltan.join(", ") + ".", "err"); return; }
+
+  $("btnInsertar").disabled = true;
+
+  item.body.getAsync(Office.CoercionType.Html, r => {
+    if (r.status !== Office.AsyncResultStatus.Succeeded) {
+      $("btnInsertar").disabled = false;
+      mensaje("No se pudo leer el cuerpo del correo.", "err");
+      return;
+    }
+    const cuerpo = r.value || "";
+    if (cuerpo.indexOf("Ref. seguimiento") !== -1) {
+      $("btnInsertar").disabled = false;
+      mensaje("El correo ya tiene un bloque de seguimiento. Bórralo antes de insertar uno nuevo.", "err");
+      return;
+    }
+
+    // Una línea por <div> para que "Html a texto" del flujo genere un salto por campo
+    const estilo = 'style="font-family:Arial,sans-serif;font-size:9pt;color:#808080"';
+    const linea = t => `<div ${estilo}>${escapar(t)}</div>`;
+    const bloque =
+      `<div ${estilo}><br></div>` +
+      linea("Ref. seguimiento") +
+      linea("Tipo de asunto: " + datos.tipo) +
+      linea("Acción de obra: " + datos.accion) +
+      linea("Prioridad: " + datos.prioridad) +
+      linea("Fecha límite: " + aDdMmAaaa(datos.fecha)) +
+      linea("Resumen: " + datos.resumen);
+
+    item.subject.setAsync("[SEG] " + datos.titulo, s => {
+      if (s.status !== Office.AsyncResultStatus.Succeeded) {
+        $("btnInsertar").disabled = false;
+        mensaje("No se pudo escribir el asunto.", "err");
+        return;
+      }
+      item.body.setAsync(cuerpo + bloque, { coercionType: Office.CoercionType.Html }, b => {
+        $("btnInsertar").disabled = false;
+        if (b.status === Office.AsyncResultStatus.Succeeded) {
+          mensaje("Listo: asunto y bloque insertados. Revisa el correo y envíalo.", "ok");
+        } else {
+          mensaje("No se pudo insertar el bloque: " + b.error.message, "err");
+        }
+      });
+    });
+  });
+}
+</script>
+</body>
+</html>
