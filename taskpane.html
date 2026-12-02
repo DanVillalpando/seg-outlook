@@ -11,9 +11,13 @@
   h1 { font-size: 16px; margin: 0 0 4px; color: #13322b; }
   p.sub { margin: 0 0 14px; color: #605e5c; font-size: 12px; }
   label { display: block; font-weight: 600; margin: 12px 0 4px; }
-  select, input, textarea { width: 100%; padding: 6px 8px; font: inherit; border: 1px solid #8a8886; border-radius: 4px; }
+  select, input, textarea { width: 100%; padding: 6px 8px; font: inherit; border: 1px solid #8a8886; border-radius: 4px; background: #fff; }
+  select:disabled { background: #f3f2f1; color: #a19f9d; }
   textarea { resize: vertical; min-height: 70px; }
+  .hint { font-size: 11px; color: #605e5c; margin-top: 3px; }
   .count { text-align: right; font-size: 11px; color: #605e5c; margin-top: 2px; }
+  .area-box { background: #f3f2f1; border-radius: 4px; padding: 8px 10px 10px; }
+  .area-box label { margin-top: 0; }
   button { margin-top: 16px; width: 100%; padding: 9px; font: inherit; font-weight: 600; color: #fff; background: #13322b; border: 0; border-radius: 4px; cursor: pointer; }
   button:disabled { opacity: .5; cursor: default; }
   .msg { margin-top: 12px; padding: 8px 10px; border-radius: 4px; display: none; }
@@ -25,14 +29,22 @@
   <h1>Seguimiento [SEG]</h1>
   <p class="sub">Llena los datos y presiona Insertar. Se agregan el asunto y el bloque que lee el flujo.</p>
 
+  <div class="area-box">
+    <label for="area">Mi área</label>
+    <select id="area"></select>
+    <div class="hint">Se guarda en tu buzón; solo la eliges una vez.</div>
+  </div>
+
   <label for="titulo">Título del asunto</label>
   <input id="titulo" maxlength="120" placeholder="Ej. Integración de la MARI 2027">
 
   <label for="tipo">Tipo de asunto</label>
-  <select id="tipo"></select>
+  <select id="tipo" disabled></select>
 
   <label for="accion">Acción de obra</label>
-  <select id="accion"></select>
+  <input id="accion" list="listaAcciones" value="N/A" autocomplete="off" placeholder="Escribe para buscar…">
+  <datalist id="listaAcciones"></datalist>
+  <div class="hint">Escribe parte del nombre para filtrar. Usa N/A si no aplica.</div>
 
   <label for="prioridad">Prioridad</label>
   <select id="prioridad"></select>
@@ -49,25 +61,72 @@
 
 <script>
 /* ============================================================
-   CATÁLOGOS — edita aquí. Usa EXACTAMENTE los valores
-   de la app de la UIPECI (son provisionales).
+   CATÁLOGOS — edita aquí.
+   - areas: opciones del combo "Mi área".
+   - tipo: cada tipo de asunto con las áreas que lo pueden usar.
+           ["*"] = todas las áreas. Ej.: ["DPC", "DSAA"].
+   - accion: acciones de obra (el buscador filtra sobre esta lista).
+   NO pongas correos ni datos personales: este archivo es público.
    ============================================================ */
 const CATALOGOS = {
-  tipo:      ["Solicitud de información", "Solicitud de revisión", "Requerimiento de documentación", "Seguimiento"],
-  accion:    ["N/A"],
+  areas: ["DPC", "DSAA", "DNAJ", "Coordinación"],
+  tipo: [
+    { valor: "Acuerdo de reunión",           areas: ["*"] },
+    { valor: "Anticipo",                     areas: ["*"] },
+    { valor: "Atención de correo",           areas: ["*"] },
+    { valor: "Atención de oficio",           areas: ["*"] },
+    { valor: "Auditoría",                    areas: ["*"] },
+    { valor: "Avance de obra",               areas: ["*"] },
+    { valor: "Capacitación",                 areas: ["*"] },
+    { valor: "Contrato",                     areas: ["*"] },
+    { valor: "Convenio modificatorio",       areas: ["*"] },
+    { valor: "Equipamiento",                 areas: ["*"] },
+    { valor: "Estimaciones y pagos",         areas: ["*"] },
+    { valor: "Estudios y factibilidades",    areas: ["*"] },
+    { valor: "Fianzas y garantías",          areas: ["*"] },
+    { valor: "Inmuebles y terrenos",         areas: ["*"] },
+    { valor: "Órganos fiscalizadores",       areas: ["*"] },
+    { valor: "Permisos y licencias",         areas: ["*"] },
+    { valor: "Presupuesto",                  areas: ["*"] },
+    { valor: "Proyecto ejecutivo",           areas: ["*"] },
+    { valor: "Recursos financieros",         areas: ["*"] },
+    { valor: "Requerimiento de información", areas: ["*"] },
+    { valor: "Seguimiento",                  areas: ["*"] },
+    { valor: "Transparencia",                areas: ["*"] }
+  ],
+  accion: ["N/A"],
   prioridad: ["Alta", "Media", "Baja"]
 };
 
+const CLAVE_AREA = "segArea";
 const $ = id => document.getElementById(id);
 
-function llenar(id, valores, conVacio) {
+function llenarSelect(id, valores, textoVacio) {
   const sel = $(id);
-  sel.innerHTML = conVacio ? '<option value="">Selecciona…</option>' : "";
+  sel.innerHTML = textoVacio ? `<option value="">${textoVacio}</option>` : "";
   valores.forEach(v => {
     const o = document.createElement("option");
     o.value = v; o.textContent = v;
     sel.appendChild(o);
   });
+}
+
+function tiposDelArea(area) {
+  return CATALOGOS.tipo
+    .filter(t => t.areas.includes("*") || t.areas.includes(area))
+    .map(t => t.valor);
+}
+
+function aplicarArea(area) {
+  if (!area) {
+    llenarSelect("tipo", [], "Primero elige tu área");
+    $("tipo").disabled = true;
+    return;
+  }
+  const previo = $("tipo").value;
+  llenarSelect("tipo", tiposDelArea(area), "Selecciona…");
+  $("tipo").disabled = false;
+  if (tiposDelArea(area).includes(previo)) $("tipo").value = previo;
 }
 
 function escapar(t) {
@@ -86,15 +145,39 @@ function aDdMmAaaa(iso) {           // "2026-12-05" -> "05/12/2026"
 }
 
 Office.onReady(() => {
-  llenar("tipo", CATALOGOS.tipo, true);
-  llenar("accion", CATALOGOS.accion, false);
-  llenar("prioridad", CATALOGOS.prioridad, true);
+  // Combos
+  llenarSelect("area", CATALOGOS.areas, "Selecciona tu área…");
+  llenarSelect("prioridad", CATALOGOS.prioridad, "Selecciona…");
+  $("listaAcciones").innerHTML = CATALOGOS.accion.map(a => `<option value="${escapar(a)}">`).join("");
+
+  // Área recordada en el buzón del usuario (roamingSettings).
+  // Fuera de Outlook (vista previa en navegador) no existe: se usa un sustituto en memoria.
+  const enOutlook = !!(Office.context && Office.context.mailbox && Office.context.mailbox.item);
+  const ajustes = (Office.context && Office.context.roamingSettings) ||
+                  { get: () => "", set: () => {}, saveAsync: () => {} };
+  const areaGuardada = ajustes.get(CLAVE_AREA) || "";
+  if (CATALOGOS.areas.includes(areaGuardada)) $("area").value = areaGuardada;
+  aplicarArea($("area").value);
+
+  $("area").addEventListener("change", () => {
+    const area = $("area").value;
+    aplicarArea(area);
+    ajustes.set(CLAVE_AREA, area);
+    ajustes.saveAsync();
+  });
+
+  // Seleccionar todo el texto de Acción al entrar, para buscar sin borrar "N/A"
+  $("accion").addEventListener("focus", e => e.target.select());
 
   $("resumen").addEventListener("input", () => { $("cuenta").textContent = $("resumen").value.length; });
 
+  if (!enOutlook) {
+    mensaje("Vista previa: abre el panel desde un correo en Outlook para poder insertar.", "err");
+    return;   // El formulario se puede revisar, pero Insertar queda deshabilitado
+  }
+
   // Prellenar el título con el asunto actual (sin [SEG] ni RE/RV)
-  const item = Office.context.mailbox.item;
-  item.subject.getAsync(r => {
+  Office.context.mailbox.item.subject.getAsync(r => {
     if (r.status === Office.AsyncResultStatus.Succeeded && r.value) {
       $("titulo").value = r.value.replace(/^(RE|RV|FW):\s*/i, "").replace("[SEG]", "").trim();
     }
@@ -107,21 +190,28 @@ Office.onReady(() => {
 function insertar() {
   const item = Office.context.mailbox.item;
   const datos = {
+    area:      $("area").value,
     titulo:    $("titulo").value.trim(),
     tipo:      $("tipo").value,
-    accion:    $("accion").value || "N/A",
+    accion:    $("accion").value.trim(),
     prioridad: $("prioridad").value,
     fecha:     $("fecha").value,
     resumen:   $("resumen").value.trim().replace(/\s+/g, " ")   // una sola línea
   };
 
   const faltan = [];
+  if (!datos.area)      faltan.push("tu área");
   if (!datos.titulo)    faltan.push("título");
   if (!datos.tipo)      faltan.push("tipo de asunto");
   if (!datos.prioridad) faltan.push("prioridad");
   if (!datos.fecha)     faltan.push("fecha límite");
   if (!datos.resumen)   faltan.push("resumen");
   if (faltan.length) { mensaje("Falta: " + faltan.join(", ") + ".", "err"); return; }
+
+  if (!CATALOGOS.accion.includes(datos.accion)) {
+    mensaje("La acción de obra no está en el catálogo. Elígela de la lista o usa N/A.", "err");
+    return;
+  }
 
   $("btnInsertar").disabled = true;
 
@@ -170,3 +260,4 @@ function insertar() {
 </script>
 </body>
 </html>
+
