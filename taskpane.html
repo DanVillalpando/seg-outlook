@@ -5,40 +5,58 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Seguimiento CCOPS</title>
 <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+<script src="catalogos.js?v=3"></script>
+<script src="plantillas.js?v=3"></script>
 <style>
   * { box-sizing: border-box; }
   body { font-family: "Segoe UI", Arial, sans-serif; font-size: 13px; margin: 0; padding: 14px; color: #1f1f1f; }
   h1 { font-size: 16px; margin: 0 0 4px; color: #13322b; }
+  h2 { font-size: 13px; margin: 18px 0 2px; padding-top: 10px; border-top: 1px solid #e1dfdd; color: #13322b; }
   p.sub { margin: 0 0 14px; color: #605e5c; font-size: 12px; }
   label { display: block; font-weight: 600; margin: 12px 0 4px; }
+  label.chk { font-weight: 400; margin: 4px 0; display: flex; gap: 6px; align-items: flex-start; }
+  label.chk input { width: auto; margin-top: 2px; }
   select, input, textarea { width: 100%; padding: 6px 8px; font: inherit; border: 1px solid #8a8886; border-radius: 4px; background: #fff; }
-  select:disabled { background: #f3f2f1; color: #a19f9d; }
+  select:disabled, input:disabled { background: #f3f2f1; color: #605e5c; }
   textarea { resize: vertical; min-height: 70px; }
+  textarea.largo { min-height: 130px; }
   .hint { font-size: 11px; color: #605e5c; margin-top: 3px; }
   .count { text-align: right; font-size: 11px; color: #605e5c; margin-top: 2px; }
-  .area-box { background: #f3f2f1; border-radius: 4px; padding: 8px 10px 10px; }
-  .area-box label { margin-top: 0; }
-  button { margin-top: 16px; width: 100%; padding: 9px; font: inherit; font-weight: 600; color: #fff; background: #13322b; border: 0; border-radius: 4px; cursor: pointer; }
+  .box { background: #f3f2f1; border-radius: 4px; padding: 8px 10px 10px; }
+  .box label:first-child { margin-top: 0; }
+  .req::after { content: " *"; color: #a4262c; }
+  .botones { display: flex; gap: 8px; margin-top: 16px; }
+  button { flex: 1; padding: 9px; font: inherit; font-weight: 600; color: #fff; background: #13322b; border: 1px solid #13322b; border-radius: 4px; cursor: pointer; }
+  button.sec { background: #fff; color: #13322b; }
   button:disabled { opacity: .5; cursor: default; }
   .msg { margin-top: 12px; padding: 8px 10px; border-radius: 4px; display: none; }
   .msg.err { display: block; background: #fde7e9; color: #a4262c; }
   .msg.ok  { display: block; background: #dff6dd; color: #107c10; }
+  #preview { display: none; margin-top: 12px; border: 1px solid #c8c6c4; border-radius: 4px; padding: 10px; font-family: Aptos, Calibri, Arial, sans-serif; font-size: 12px; max-height: 360px; overflow: auto; background: #fff; }
+  #preview .asunto { font-weight: 600; border-bottom: 1px solid #e1dfdd; padding-bottom: 6px; margin-bottom: 6px; }
 </style>
 </head>
 <body>
   <h1>Seguimiento [SEG]</h1>
-  <p class="sub">Llena los datos y presiona Insertar. Se agregan el asunto y el bloque que lee el flujo.</p>
+  <p class="sub">Elige una plantilla o usa solo el bloque. Al insertar se agregan el asunto, el texto y el bloque que lee el flujo.</p>
 
-  <div class="area-box">
-    <label for="area">Mi área</label>
+  <div class="box">
+    <label for="area" class="req">Mi área</label>
     <select id="area"></select>
     <div class="hint">Se guarda en tu buzón; solo la eliges una vez.</div>
+
+    <label for="plantilla">Plantilla</label>
+    <select id="plantilla" disabled></select>
   </div>
 
-  <label for="titulo">Título del asunto</label>
+  <div id="camposPlantilla"></div>
+
+  <h2>Datos de seguimiento</h2>
+
+  <label for="titulo" class="req">Título del asunto</label>
   <input id="titulo" maxlength="120" placeholder="Ej. Integración de la MARI 2027">
 
-  <label for="tipo">Tipo de asunto</label>
+  <label for="tipo" class="req">Tipo de asunto</label>
   <select id="tipo" disabled></select>
 
   <label for="accion">Acción de obra</label>
@@ -46,173 +64,302 @@
   <datalist id="listaAcciones"></datalist>
   <div class="hint">Escribe parte del nombre para filtrar. Usa N/A si no aplica.</div>
 
-  <label for="prioridad">Prioridad</label>
+  <label for="prioridad" class="req">Prioridad</label>
   <select id="prioridad"></select>
 
-  <label for="fecha">Fecha límite</label>
+  <label for="fecha" class="req">Fecha límite</label>
   <input id="fecha" type="date">
+  <div class="hint" id="fechaHint"></div>
 
-  <label for="resumen">Resumen</label>
+  <label for="resumen" class="req">Resumen</label>
   <textarea id="resumen" maxlength="300" placeholder="Qué se solicita y a quién, en una o dos oraciones."></textarea>
   <div class="count"><span id="cuenta">0</span>/300</div>
 
-  <button id="btnInsertar" disabled>Insertar en el correo</button>
+  <div class="botones">
+    <button id="btnPreview" class="sec" type="button">Vista previa</button>
+    <button id="btnInsertar" type="button" disabled>Insertar en el correo</button>
+  </div>
   <div id="msg" class="msg"></div>
+  <div id="preview"></div>
 
 <script>
-/* ============================================================
-   CATÁLOGOS — edita aquí.
-   - areas: opciones del combo "Mi área".
-   - tipo: cada tipo de asunto con las áreas que lo pueden usar.
-           ["*"] = todas las áreas. Ej.: ["DPC", "DSAA"].
-   - accion: acciones de obra (el buscador filtra sobre esta lista).
-   NO pongas correos ni datos personales: este archivo es público.
-   ============================================================ */
-const CATALOGOS = {
-  areas: ["DPC", "DSAA", "DNAJ", "Coordinación"],
-  tipo: [
-    { valor: "Acuerdo de reunión",           areas: ["*"] },
-    { valor: "Anticipo",                     areas: ["*"] },
-    { valor: "Atención de correo",           areas: ["*"] },
-    { valor: "Atención de oficio",           areas: ["*"] },
-    { valor: "Auditoría",                    areas: ["*"] },
-    { valor: "Avance de obra",               areas: ["*"] },
-    { valor: "Capacitación",                 areas: ["*"] },
-    { valor: "Contrato",                     areas: ["*"] },
-    { valor: "Convenio modificatorio",       areas: ["*"] },
-    { valor: "Equipamiento",                 areas: ["*"] },
-    { valor: "Estimaciones y pagos",         areas: ["*"] },
-    { valor: "Estudios y factibilidades",    areas: ["*"] },
-    { valor: "Fianzas y garantías",          areas: ["*"] },
-    { valor: "Inmuebles y terrenos",         areas: ["*"] },
-    { valor: "Órganos fiscalizadores",       areas: ["*"] },
-    { valor: "Permisos y licencias",         areas: ["*"] },
-    { valor: "Presupuesto",                  areas: ["*"] },
-    { valor: "Proyecto ejecutivo",           areas: ["*"] },
-    { valor: "Recursos financieros",         areas: ["*"] },
-    { valor: "Requerimiento de información", areas: ["*"] },
-    { valor: "Seguimiento",                  areas: ["*"] },
-    { valor: "Transparencia",                areas: ["*"] }
-  ],
-  accion: ["N/A"],
-  prioridad: ["Alta", "Media", "Baja"]
-};
-
 const CLAVE_AREA = "segArea";
+const MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
 const $ = id => document.getElementById(id);
+
+// Campos que el usuario ya editó a mano: dejan de autollenarse
+const editado = { titulo: false, resumen: false, fecha: false };
+let plantillaActual = null;
+let ajustes = null;
+
+/* ---------- utilidades ---------- */
+function escapar(t) {
+  return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function unirY(lista) {
+  if (lista.length <= 1) return lista.join("");
+  return lista.slice(0, -1).join(", ") + " y " + lista[lista.length - 1];
+}
+function aDdMmAaaa(iso) { const [a, m, d] = iso.split("-"); return `${d}/${m}/${a}`; }
+function fechaLarga(iso) { const [a, m, d] = iso.split("-").map(Number); return `${d} de ${MESES[m - 1]} de ${a}`; }
+function isoLocal(f) {
+  return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, "0")}-${String(f.getDate()).padStart(2, "0")}`;
+}
+function sumarDiasHabiles(n) {
+  const f = new Date();
+  let agregados = 0;
+  while (agregados < n) {
+    f.setDate(f.getDate() + 1);
+    const dia = f.getDay();
+    if (dia !== 0 && dia !== 6) agregados++;
+  }
+  return isoLocal(f);
+}
+function mensaje(texto, tipo) { const m = $("msg"); m.textContent = texto; m.className = "msg " + tipo; }
+function limpiarMensaje() { $("msg").className = "msg"; }
 
 function llenarSelect(id, valores, textoVacio) {
   const sel = $(id);
-  sel.innerHTML = textoVacio ? `<option value="">${textoVacio}</option>` : "";
+  sel.innerHTML = textoVacio !== undefined ? `<option value="">${escapar(textoVacio)}</option>` : "";
   valores.forEach(v => {
     const o = document.createElement("option");
-    o.value = v; o.textContent = v;
+    if (typeof v === "object") { o.value = v.valor; o.textContent = v.texto; }
+    else { o.value = v; o.textContent = v; }
     sel.appendChild(o);
   });
 }
+const aplicaArea = (areas, area) => areas.includes("*") || areas.includes(area);
 
-function tiposDelArea(area) {
-  return CATALOGOS.tipo
-    .filter(t => t.areas.includes("*") || t.areas.includes(area))
-    .map(t => t.valor);
-}
-
+/* ---------- área, plantilla y tipo ---------- */
 function aplicarArea(area) {
   if (!area) {
+    llenarSelect("plantilla", [], "Primero elige tu área");
+    $("plantilla").disabled = true;
     llenarSelect("tipo", [], "Primero elige tu área");
     $("tipo").disabled = true;
+    seleccionarPlantilla("");
     return;
   }
-  const previo = $("tipo").value;
-  llenarSelect("tipo", tiposDelArea(area), "Selecciona…");
-  $("tipo").disabled = false;
-  if (tiposDelArea(area).includes(previo)) $("tipo").value = previo;
+  const plantillas = window.PLANTILLAS.filter(p => aplicaArea(p.areas, area))
+                                      .map(p => ({ valor: p.id, texto: p.nombre }));
+  const previa = $("plantilla").value;
+  llenarSelect("plantilla", plantillas, "Sin plantilla (solo bloque de seguimiento)");
+  $("plantilla").disabled = false;
+  if (plantillas.some(p => p.valor === previa)) $("plantilla").value = previa;
+
+  const tipoPrevio = $("tipo").value;
+  const tipos = window.CATALOGOS.tipo.filter(t => aplicaArea(t.areas, area)).map(t => t.valor);
+  llenarSelect("tipo", tipos, "Selecciona…");
+  if (tipos.includes(tipoPrevio)) $("tipo").value = tipoPrevio;
+
+  seleccionarPlantilla($("plantilla").value);
 }
 
-function escapar(t) {
-  return t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
+function seleccionarPlantilla(id) {
+  plantillaActual = window.PLANTILLAS.find(p => p.id === id) || null;
+  editado.titulo = editado.resumen = editado.fecha = false;
+  dibujarCampos();
 
-function mensaje(texto, tipo) {
-  const m = $("msg");
-  m.textContent = texto;
-  m.className = "msg " + tipo;
-}
-
-function aDdMmAaaa(iso) {           // "2026-12-05" -> "05/12/2026"
-  const [a, m, d] = iso.split("-");
-  return `${d}/${m}/${a}`;
-}
-
-Office.onReady(() => {
-  // Combos
-  llenarSelect("area", CATALOGOS.areas, "Selecciona tu área…");
-  llenarSelect("prioridad", CATALOGOS.prioridad, "Selecciona…");
-  $("listaAcciones").innerHTML = CATALOGOS.accion.map(a => `<option value="${escapar(a)}">`).join("");
-
-  // Área recordada en el buzón del usuario (roamingSettings).
-  // Fuera de Outlook (vista previa en navegador) no existe: se usa un sustituto en memoria.
-  const enOutlook = !!(Office.context && Office.context.mailbox && Office.context.mailbox.item);
-  const ajustes = (Office.context && Office.context.roamingSettings) ||
-                  { get: () => "", set: () => {}, saveAsync: () => {} };
-  const areaGuardada = ajustes.get(CLAVE_AREA) || "";
-  if (CATALOGOS.areas.includes(areaGuardada)) $("area").value = areaGuardada;
-  aplicarArea($("area").value);
-
-  $("area").addEventListener("change", () => {
-    const area = $("area").value;
-    aplicarArea(area);
-    ajustes.set(CLAVE_AREA, area);
-    ajustes.saveAsync();
-  });
-
-  // Seleccionar todo el texto de Acción al entrar, para buscar sin borrar "N/A"
-  $("accion").addEventListener("focus", e => e.target.select());
-
-  $("resumen").addEventListener("input", () => { $("cuenta").textContent = $("resumen").value.length; });
-
-  if (!enOutlook) {
-    mensaje("Vista previa: abre el panel desde un correo en Outlook para poder insertar.", "err");
-    return;   // El formulario se puede revisar, pero Insertar queda deshabilitado
+  if (plantillaActual) {
+    const t = plantillaActual.tipoAsunto;
+    if (![...$("tipo").options].some(o => o.value === t)) {
+      const o = document.createElement("option"); o.value = t; o.textContent = t; $("tipo").appendChild(o);
+    }
+    $("tipo").value = t;
+    $("tipo").disabled = true;                       // fijo por la plantilla
+    if (plantillaActual.prioridad) $("prioridad").value = plantillaActual.prioridad;
+  } else {
+    $("tipo").disabled = !$("area").value;
   }
+  actualizarAutollenado();
+  $("preview").style.display = "none";
+}
 
-  // Prellenar el título con el asunto actual (sin [SEG] ni RE/RV)
-  Office.context.mailbox.item.subject.getAsync(r => {
-    if (r.status === Office.AsyncResultStatus.Succeeded && r.value) {
-      $("titulo").value = r.value.replace(/^(RE|RV|FW):\s*/i, "").replace("[SEG]", "").trim();
+/* ---------- formulario dinámico ---------- */
+function dibujarCampos() {
+  const cont = $("camposPlantilla");
+  cont.innerHTML = "";
+  if (!plantillaActual) return;
+
+  const h = document.createElement("h2");
+  h.textContent = "Datos de la plantilla";
+  cont.appendChild(h);
+
+  plantillaActual.campos.forEach(c => {
+    const idDom = "c_" + c.id;
+    const lab = document.createElement("label");
+    lab.textContent = c.etiqueta;
+    if (c.requerido) lab.className = "req";
+    cont.appendChild(lab);
+
+    let el;
+    if (c.tipo === "textoLargo") {
+      el = document.createElement("textarea");
+      el.className = "largo";
+    } else if (c.tipo === "lista") {
+      el = document.createElement("select");
+      el.innerHTML = '<option value="">Selecciona…</option>' +
+        c.opciones.map(o => `<option value="${escapar(o.valor)}">${escapar(o.texto)}</option>`).join("");
+    } else if (c.tipo === "multiple") {
+      el = document.createElement("div");
+      c.opciones.forEach(o => {
+        const l = document.createElement("label");
+        l.className = "chk";
+        l.innerHTML = `<input type="checkbox" value="${escapar(o.valor)}"> <span>${escapar(o.texto)}</span>`;
+        el.appendChild(l);
+      });
+    } else {
+      el = document.createElement("input");
+      el.type = c.tipo === "fecha" ? "date" : (c.tipo === "numero" ? "number" : "text");
+    }
+    if (c.tipo !== "multiple") lab.htmlFor = idDom;
+    el.id = idDom;
+    el.addEventListener("input", actualizarAutollenado);
+    el.addEventListener("change", actualizarAutollenado);
+    cont.appendChild(el);
+
+    if (c.ayuda) {
+      const a = document.createElement("div");
+      a.className = "hint";
+      a.textContent = c.ayuda;
+      cont.appendChild(a);
     }
   });
+}
 
-  $("btnInsertar").disabled = false;
-  $("btnInsertar").onclick = insertar;
-});
+// Lee los campos de la plantilla -> { id: { texto, html, vacio } }
+function leerValores() {
+  const v = {};
+  if (!plantillaActual) return v;
+  plantillaActual.campos.forEach(c => {
+    const el = $("c_" + c.id);
+    let texto = "", html = "";
+    if (c.tipo === "multiple") {
+      const marcadas = [...el.querySelectorAll("input:checked")].map(i => c.opciones.find(o => o.valor === i.value));
+      texto = unirY(marcadas.map(o => o.texto));
+      html = marcadas.map(o => o.html || escapar(o.texto)).join("<br><br>");
+    } else if (c.tipo === "lista") {
+      const o = c.opciones.find(o => o.valor === el.value);
+      if (o) { texto = o.texto; html = o.html || escapar(o.texto); }
+    } else if (c.tipo === "fecha") {
+      if (el.value) { texto = fechaLarga(el.value); html = escapar(texto); }
+    } else if (c.tipo === "textoLargo") {
+      const crudo = el.value.trim();
+      texto = crudo.replace(/\s+/g, " ");
+      html = escapar(crudo).replace(/\r?\n/g, "<br>");
+    } else {
+      texto = el.value.trim();
+      html = escapar(texto);
+    }
+    v[c.id] = { texto, html, vacio: !texto };
+  });
+  return v;
+}
 
-function insertar() {
-  const item = Office.context.mailbox.item;
-  const datos = {
-    area:      $("area").value,
-    titulo:    $("titulo").value.trim(),
-    tipo:      $("tipo").value,
-    accion:    $("accion").value.trim(),
-    prioridad: $("prioridad").value,
-    fecha:     $("fecha").value,
-    resumen:   $("resumen").value.trim().replace(/\s+/g, " ")   // una sola línea
-  };
+// Sustituye {{id}}, {{id_texto}} y secciones {{#id}}...{{/id}}
+function rellenar(plantilla, valores, comoHtml) {
+  let s = plantilla.replace(/\{\{#(\w+)\}\}([\s\S]*?)\{\{\/\1\}\}/g,
+    (_, id, dentro) => (valores[id] && !valores[id].vacio) ? dentro : "");
+  s = s.replace(/\{\{(\w+?)(_texto)?\}\}/g, (_, id, esTexto) => {
+    const v = valores[id];
+    if (!v) return "";
+    if (esTexto || !comoHtml) return comoHtml ? escapar(v.texto) : v.texto;
+    return v.html;
+  });
+  return s;
+}
 
-  const faltan = [];
-  if (!datos.area)      faltan.push("tu área");
-  if (!datos.titulo)    faltan.push("título");
-  if (!datos.tipo)      faltan.push("tipo de asunto");
-  if (!datos.prioridad) faltan.push("prioridad");
-  if (!datos.fecha)     faltan.push("fecha límite");
-  if (!datos.resumen)   faltan.push("resumen");
-  if (faltan.length) { mensaje("Falta: " + faltan.join(", ") + ".", "err"); return; }
+function actualizarAutollenado() {
+  if (!plantillaActual) { $("fechaHint").textContent = ""; return; }
+  const v = leerValores();
 
-  if (!CATALOGOS.accion.includes(datos.accion)) {
-    mensaje("La acción de obra no está en el catálogo. Elígela de la lista o usa N/A.", "err");
-    return;
+  if (!editado.titulo) $("titulo").value = rellenar(plantillaActual.asunto, v, false).trim();
+  if (!editado.resumen && plantillaActual.resumen) {
+    $("resumen").value = rellenar(plantillaActual.resumen, v, false).replace(/\s+/g, " ").trim().slice(0, 300);
+    $("cuenta").textContent = $("resumen").value.length;
   }
 
+  // Fecha sugerida a partir de una opción de lista con diasHabiles
+  let dias = null;
+  plantillaActual.campos.filter(c => c.tipo === "lista").forEach(c => {
+    const o = c.opciones.find(o => o.valor === $("c_" + c.id).value);
+    if (o && o.diasHabiles) dias = o.diasHabiles;
+  });
+  if (dias && !editado.fecha) {
+    $("fecha").value = sumarDiasHabiles(dias);
+    $("fechaHint").textContent = `Sugerida: ${dias} días hábiles desde hoy (sin descontar días inhábiles oficiales). Ajústala si hace falta.`;
+  } else if (!dias) {
+    $("fechaHint").textContent = "";
+  }
+}
+
+/* ---------- armado del correo ---------- */
+function validar() {
+  const faltan = [];
+  if (!$("area").value) faltan.push("tu área");
+
+  if (plantillaActual) {
+    const v = leerValores();
+    for (const c of plantillaActual.campos) {
+      if (c.requerido && v[c.id].vacio) faltan.push(c.etiqueta.replace(/\s*\(.*\)$/, "").toLowerCase());
+    }
+    if (faltan.length) return "Falta: " + faltan.join(", ") + ".";
+    for (const c of plantillaActual.campos) {
+      if (c.patron && !v[c.id].vacio && !(new RegExp(c.patron)).test(v[c.id].texto)) {
+        return c.mensajePatron || `Revisa el formato de "${c.etiqueta}".`;
+      }
+    }
+  }
+
+  if (!$("titulo").value.trim()) faltan.push("título");
+  if (!$("tipo").value) faltan.push("tipo de asunto");
+  if (!$("prioridad").value) faltan.push("prioridad");
+  if (!$("fecha").value) faltan.push("fecha límite");
+  if (!$("resumen").value.trim()) faltan.push("resumen");
+  if (faltan.length) return "Falta: " + faltan.join(", ") + ".";
+
+  if (!window.CATALOGOS.accion.includes($("accion").value.trim())) {
+    return "La acción de obra no está en el catálogo. Elígela de la lista o usa N/A.";
+  }
+  return null;
+}
+
+function armarCuerpoPlantilla() {
+  if (!plantillaActual) return "";
+  const html = rellenar(plantillaActual.cuerpo, leerValores(), true);
+  return `<div style="font-family:Aptos,Calibri,Arial,sans-serif;font-size:11pt">${html}</div><div><br></div>`;
+}
+
+function armarBloque() {
+  const estilo = 'style="font-family:Arial,sans-serif;font-size:9pt;color:#808080"';
+  const linea = t => `<div ${estilo}>${escapar(t)}</div>`;
+  return `<div ${estilo}><br></div>` +
+    linea("Ref. seguimiento") +
+    linea("Tipo de asunto: " + $("tipo").value) +
+    linea("Acción de obra: " + ($("accion").value.trim() || "N/A")) +
+    linea("Prioridad: " + $("prioridad").value) +
+    linea("Fecha límite: " + aDdMmAaaa($("fecha").value)) +
+    linea("Resumen: " + $("resumen").value.trim().replace(/\s+/g, " "));
+}
+
+function vistaPrevia() {
+  const error = validar();
+  if (error) { mensaje(error, "err"); return; }
+  limpiarMensaje();
+  const p = $("preview");
+  p.innerHTML = `<div class="asunto">Asunto: [SEG] ${escapar($("titulo").value.trim())}</div>` +
+                armarCuerpoPlantilla() +
+                '<div style="color:#a19f9d;font-style:italic">[tu texto y tu firma]</div>' +
+                armarBloque();
+  p.style.display = "block";
+  p.scrollIntoView({ behavior: "smooth" });
+}
+
+function insertar() {
+  const error = validar();
+  if (error) { mensaje(error, "err"); return; }
+
+  const item = Office.context.mailbox.item;
   $("btnInsertar").disabled = true;
 
   item.body.getAsync(Office.CoercionType.Html, r => {
@@ -228,35 +375,70 @@ function insertar() {
       return;
     }
 
-    // Una línea por <div> para que "Html a texto" del flujo genere un salto por campo
-    const estilo = 'style="font-family:Arial,sans-serif;font-size:9pt;color:#808080"';
-    const linea = t => `<div ${estilo}>${escapar(t)}</div>`;
-    const bloque =
-      `<div ${estilo}><br></div>` +
-      linea("Ref. seguimiento") +
-      linea("Tipo de asunto: " + datos.tipo) +
-      linea("Acción de obra: " + datos.accion) +
-      linea("Prioridad: " + datos.prioridad) +
-      linea("Fecha límite: " + aDdMmAaaa(datos.fecha)) +
-      linea("Resumen: " + datos.resumen);
+    const nuevoCuerpo = armarCuerpoPlantilla() + cuerpo + armarBloque();
 
-    item.subject.setAsync("[SEG] " + datos.titulo, s => {
+    item.subject.setAsync("[SEG] " + $("titulo").value.trim(), s => {
       if (s.status !== Office.AsyncResultStatus.Succeeded) {
         $("btnInsertar").disabled = false;
         mensaje("No se pudo escribir el asunto.", "err");
         return;
       }
-      item.body.setAsync(cuerpo + bloque, { coercionType: Office.CoercionType.Html }, b => {
+      item.body.setAsync(nuevoCuerpo, { coercionType: Office.CoercionType.Html }, b => {
         $("btnInsertar").disabled = false;
         if (b.status === Office.AsyncResultStatus.Succeeded) {
-          mensaje("Listo: asunto y bloque insertados. Revisa el correo y envíalo.", "ok");
+          mensaje(plantillaActual
+            ? "Listo: asunto, texto de la plantilla y bloque insertados. Agrega destinatarios y adjuntos, revisa y envía."
+            : "Listo: asunto y bloque insertados. Revisa el correo y envíalo.", "ok");
         } else {
-          mensaje("No se pudo insertar el bloque: " + b.error.message, "err");
+          mensaje("No se pudo insertar: " + b.error.message, "err");
         }
       });
     });
   });
 }
+
+/* ---------- arranque ---------- */
+Office.onReady(() => {
+  llenarSelect("area", window.CATALOGOS.areas, "Selecciona tu área…");
+  llenarSelect("prioridad", window.CATALOGOS.prioridad, "Selecciona…");
+  $("listaAcciones").innerHTML = window.CATALOGOS.accion.map(a => `<option value="${escapar(a)}">`).join("");
+
+  const enOutlook = !!(Office.context && Office.context.mailbox && Office.context.mailbox.item);
+  ajustes = (Office.context && Office.context.roamingSettings) || { get: () => "", set: () => {}, saveAsync: () => {} };
+
+  const areaGuardada = ajustes.get(CLAVE_AREA) || "";
+  if (window.CATALOGOS.areas.includes(areaGuardada)) $("area").value = areaGuardada;
+  aplicarArea($("area").value);
+
+  $("area").addEventListener("change", () => {
+    aplicarArea($("area").value);
+    ajustes.set(CLAVE_AREA, $("area").value);
+    ajustes.saveAsync();
+  });
+  $("plantilla").addEventListener("change", () => seleccionarPlantilla($("plantilla").value));
+
+  $("titulo").addEventListener("input", () => { editado.titulo = true; });
+  $("resumen").addEventListener("input", () => { editado.resumen = true; $("cuenta").textContent = $("resumen").value.length; });
+  $("fecha").addEventListener("input", () => { editado.fecha = true; });
+  $("accion").addEventListener("focus", e => e.target.select());
+
+  $("btnPreview").onclick = vistaPrevia;
+
+  if (!enOutlook) {
+    mensaje("Vista previa en navegador: puedes probar el formulario; para insertar, abre el panel desde un correo en Outlook.", "err");
+    return;
+  }
+
+  // Sin plantilla: prellenar el título con el asunto actual
+  Office.context.mailbox.item.subject.getAsync(r => {
+    if (r.status === Office.AsyncResultStatus.Succeeded && r.value && !plantillaActual) {
+      $("titulo").value = r.value.replace(/^(RE|RV|FW):\s*/i, "").replace("[SEG]", "").trim();
+    }
+  });
+
+  $("btnInsertar").disabled = false;
+  $("btnInsertar").onclick = insertar;
+});
 </script>
 </body>
 </html>
