@@ -8,16 +8,19 @@
    - prioridad: prioridad sugerida (el usuario la puede cambiar).
    - asunto: título del asunto; el complemento antepone "[SEG] ".
    - resumen: resumen sugerido para el bloque (editable).
+   - sinBloque: true -> escribe el asunto (sin [SEG]) y el texto, sin bloque: no se registra como pendiente.
    - soloTexto: true -> solo inserta el texto (no cambia el asunto ni agrega bloque).
                 Útil para respuestas dentro de un hilo ya registrado (recordatorios).
      avisoSoloTexto: mensaje que se muestra al usuario en ese caso.
    - campos: lo que el usuario llena. Tipos:
        texto, numero, textoLargo, fecha, hora (HH:MM),
        lista    (una opción; cada opción: valor, texto, html opcional, diasHabiles opcional)
-       multiple (casillas; cada opción: valor, texto, html opcional)
+       multiple (casillas; cada opción: valor, texto, html opcional,
+                 enFrase opcional: cómo se escribe dentro de una oración, ej. "al Lic. …")
      Opcionales por campo: requerido, ayuda, placeholder, patron (expresión regular), mensajePatron,
        sugerencias   (texto: lista de valores sugeridos al escribir)
        comoLista     (textoLargo: cada renglón se vuelve una viñeta)
+       comoListaNumerada (textoLargo: cada renglón se vuelve un punto numerado 1., 2., 3.)
        conDia        (fecha: incluye el día de la semana, "jueves 10 de diciembre de 2026")
        esFechaLimite (fecha: llena la fecha límite del bloque de seguimiento)
        mostrarSi     { campo: "id", valor: "x" } o valor: ["x", "y"]: el campo solo aparece
@@ -26,6 +29,7 @@
    - cuerpo: HTML del correo. Variables:
        {{id}}         -> valor del campo (en HTML)
        {{id_texto}}   -> valor en texto (en "multiple": "A, B y C")
+       {{id_valor}}   -> valor interno de la opción elegida (p. ej. siglas: "CPSI")
        {{#id}}...{{/id}}       -> solo si el campo tiene valor
        {{^id}}...{{/id}}       -> solo si el campo está vacío
        {{#id=valor}}...{{/id}} -> solo si el campo tiene ese valor
@@ -54,6 +58,10 @@ const TITULARES = [
     html: "Lic. Ricardo Ulises Pérez Delgado<br>Titular de la División de Evaluación y Análisis Financiero" },
   { valor: "DPCo", texto: "Mtra. Lucía Ileana Villalón Trujillo (Div. de Procesos de Contratación)",
     html: "Mtra. Lucía Ileana Villalón Trujillo<br>Titular de la División de Procesos de Contratación" },
+  { valor: "CCI", texto: "Ing. Arq. Alfredo Avelino Palacio Albor (Coord. de Construcción de Infraestructura)",
+    html: "Ing. Arq. Alfredo Avelino Palacio Albor<br>Titular de la Coordinación de Construcción de Infraestructura" },
+  { valor: "CTEC", texto: "Lic. Maximiliano Ruíz Macías (Coord. Técnica de Evaluación y Control)",
+    html: "Lic. Maximiliano Ruíz Macías<br>Titular de la Coordinación Técnica de Evaluación y Control" },
   { valor: "otro", texto: "Otra persona (escribir nombre y cargo)", html: "" }
 ];
 
@@ -93,6 +101,53 @@ const CAMPOS_PROCEDIMIENTO = [
       { valor: "stc", texto: "Subjefatura de Transparencia y Certificación",
         html: "la Subjefatura de División de Transparencia y Certificación" }
     ] }
+];
+
+/* ---------- Control Interno (SCII) ---------- */
+
+// Actividad, ejercicio y objeto (proceso/subproceso o riesgo)
+const CAMPOS_SCII = [
+  { id: "actividad", etiqueta: "Actividad de control interno", tipo: "lista", requerido: true,
+    opciones: [
+      { valor: "evaluacion", texto: "Evaluación del SCII (medios de verificación)" },
+      { valor: "mari", texto: "MARI (administración de riesgos)" }
+    ] },
+  { id: "anio", etiqueta: "Ejercicio", tipo: "numero", requerido: true, placeholder: "2027",
+    patron: "^20[0-9]{2}$", mensajePatron: "El ejercicio debe ser un año, ej. 2027." },
+  { id: "proceso", etiqueta: "Proceso", tipo: "texto", requerido: true,
+    sugerencias: ["Construcción de Obra Pública"],
+    mostrarSi: { campo: "actividad", valor: "evaluacion" } },
+  { id: "subproceso", etiqueta: "Subproceso", tipo: "texto", requerido: true,
+    sugerencias: ["Autorización y trámite de estimaciones para pago de Obra Pública y Servicios Relacionados"],
+    mostrarSi: { campo: "actividad", valor: "evaluacion" } },
+  { id: "riesgo", etiqueta: "Riesgo (opcional; nombre completo, sin comillas)", tipo: "textoLargo",
+    ayuda: "Si el correo es sobre un riesgo específico. Si es sobre toda la MARI, déjalo vacío.",
+    mostrarSi: { campo: "actividad", valor: "mari" } }
+];
+
+// "…correspondientes a la Evaluación del SCII 2026, particularmente en lo relativo a…"
+const INTRO_SCII =
+  "{{#actividad=evaluacion}}a la Evaluación del Sistema de Control Interno Institucional (SCII) {{anio}}, " +
+  "particularmente en lo relativo a la integración y revisión de los medios de verificación asociados a los " +
+  "Elementos de Control del proceso “{{proceso}}”, subproceso “{{subproceso}}”{{/actividad}}" +
+  "{{#actividad=mari}}al Sistema de Control Interno Institucional (SCII) {{anio}}, particularmente en lo relativo " +
+  "a la integración y revisión de la Matriz de Administración de Riesgos (MARI) {{anio}}" +
+  "{{#riesgo}}, correspondiente al riesgo denominado “{{riesgo}}”{{/riesgo}}{{/actividad}}";
+
+// Para el asunto: "Evaluación del SCII 2026" o "MARI 2027"
+const ASUNTO_SCII =
+  "{{#actividad=evaluacion}}Evaluación del SCII {{anio}}{{/actividad}}{{#actividad=mari}}MARI {{anio}}{{/actividad}}";
+
+// Siglas del destinatario (para el asunto); si es "otro", se piden
+const CAMPO_SIGLAS = { id: "destSiglas", etiqueta: "Siglas del área (para el asunto)", tipo: "texto", requerido: true,
+  placeholder: "Ej. DEFP", mostrarSi: { campo: "destinatario", valor: "otro" } };
+const SIGLAS_DESTINATARIO =
+  "{{^destinatario=otro}}{{destinatario_valor}}{{/destinatario}}{{#destinatario=otro}}{{destSiglas}}{{/destinatario}}";
+
+// Personal de la DSAA que va con copia en las respuestas
+const COPIAS_DSAA = [
+  { valor: "MAMC", texto: "Lic. Miguel Ángel Montoya Chávez", enFrase: "al Lic. Miguel Ángel Montoya Chávez" },
+  { valor: "FMA", texto: "Lic. Fernando Mendoza Aquino", enFrase: "al Lic. Fernando Mendoza Aquino" }
 ];
 
 window.PLANTILLAS = [
@@ -288,6 +343,113 @@ window.PLANTILLAS = [
       "{{#entrega=brevedad}}a la brevedad{{/entrega}}{{#entrega=fecha}}a más tardar el {{nuevaFecha}}{{/entrega}} " +
       "se remita a esta División a mi cargo el proyecto con la atención correspondiente, y estar así en posibilidad " +
       "de continuar con el proceso de actualización normativa que nos ocupa.</p>" +
+      "<p>Sin otro particular, reciba un cordial saludo.</p>"
+  }
+  ,
+  {
+    id: "ci-requerimiento",
+    nombre: "Control Interno: requerimiento al área responsable (observaciones de la CTEC)",
+    areas: ["DSAA"],
+    tipoAsunto: "Atención de correo",
+    prioridad: "Alta",
+    asunto: "{{tema}} – " + ASUNTO_SCII + " – " + SIGLAS_DESTINATARIO,
+    resumen: "Requerimiento a " + SIGLAS_DESTINATARIO + " para atender: {{tema}} (" + ASUNTO_SCII +
+             "), a más tardar el {{fechaLimite}} a las {{horaLimite}} hrs.",
+    campos: [
+      ...CAMPOS_DESTINATARIO,
+      CAMPO_SIGLAS,
+      ...CAMPOS_SCII,
+      { id: "tema", etiqueta: "Tema (para el asunto)", tipo: "texto", requerido: true,
+        sugerencias: ["Seguimiento a observaciones de la CTEC sobre medios de verificación",
+                      "Comentarios de la CTEC a la Matriz de Administración de Riesgos"] },
+      { id: "antecedente", etiqueta: "Qué hizo del conocimiento la CTEC", tipo: "textoLargo", requerido: true,
+        placeholder: "los hallazgos y observaciones derivados de la revisión de los medios de verificación incorporados en el repositorio electrónico",
+        ayuda: "Continúa la frase “…mediante el cual la CTEC hizo del conocimiento…”. Sin punto final." },
+      { id: "adjuntos", etiqueta: "Documentos que se adjuntan (opcional)", tipo: "textoLargo", comoListaNumerada: true,
+        ayuda: "Uno por renglón; salen numerados. Ej.: “MARI Proyectos 271126” (formato Excel): contiene la matriz con las propuestas de la CTEC." },
+      { id: "solicitud", etiqueta: "Qué se solicita al área", tipo: "textoLargo", requerido: true,
+        placeholder: "atienda las observaciones formuladas y realice las adecuaciones, complementaciones y cargas documentales que resulten procedentes",
+        ayuda: "Continúa la frase “…para que el personal responsable del proceso…”. Sin punto final." },
+      { id: "fechaLimite", etiqueta: "Fecha límite", tipo: "fecha", conDia: true, requerido: true, esFechaLimite: true },
+      { id: "horaLimite", etiqueta: "Hora límite", tipo: "hora", requerido: true },
+      { id: "plazoCtec", etiqueta: "Origen del plazo", tipo: "multiple",
+        opciones: [ { valor: "si", texto: "Es el plazo establecido por la CTEC" } ] },
+      { id: "copias", etiqueta: "Al responder, con copia a", tipo: "multiple", opciones: COPIAS_DSAA }
+    ],
+    cuerpo:
+      "<p>" + HTML_DESTINATARIO + "</p>" +
+      "<p>P r e s e n t e</p>" +
+      "<p>Me refiero a las actividades correspondientes " + INTRO_SCII + ", a cargo del área a su digno cargo.</p>" +
+      "<p>Sobre el particular, en seguimiento al correo electrónico de antecedentes, mediante el cual la Coordinación " +
+      "Técnica de Evaluación y Control (CTEC) hizo del conocimiento {{antecedente}}" +
+      "{{#adjuntos}}, me permito remitir, adjuntos al presente, los documentos proporcionados por dicha instancia, " +
+      "conforme a lo siguiente:</p>{{adjuntos}}<p>En ese sentido, se{{/adjuntos}}" +
+      "{{^adjuntos}}, se{{/adjuntos}} solicita atentamente girar las instrucciones correspondientes para que el " +
+      "personal responsable del proceso {{solicitud}}, a más tardar el {{fechaLimite}} antes de las {{horaLimite}} hrs." +
+      "{{#plazoCtec}}, de conformidad con el plazo establecido por la CTEC.{{/plazoCtec}}</p>" +
+      "<p>Asimismo, una vez concluida la atención, se solicita notificarlo por este mismo medio al suscrito" +
+      "{{#copias}}, marcando copia de conocimiento {{copias_texto}}{{/copias}}, con la finalidad de que esta " +
+      "División de Seguimiento y Atención a Auditorías (DSAA) se encuentre en posibilidad de dar seguimiento al " +
+      "cumplimiento del requerimiento y realizar las gestiones de coordinación que, en su caso, resulten necesarias.</p>" +
+      "<p>Finalmente, esta División reitera su disposición para brindar el apoyo y acompañamiento que resulten " +
+      "necesarios, así como para coadyuvar en la atención de cualquier duda o aclaración.</p>" +
+      "<p>Sin otro particular, agradezco de antemano su atención, apoyo y colaboración para dar cumplimiento a lo " +
+      "solicitado dentro del plazo establecido.</p>" +
+      "<p>Saludos cordiales.</p>"
+  },
+  {
+    id: "ci-remision-ctec",
+    nombre: "Control Interno: remisión de documentación a la CTEC",
+    areas: ["DSAA"],
+    sinBloque: true,
+    avisoSoloTexto: "Este correo entrega documentación a la CTEC: escribe el asunto y el texto, pero no agrega [SEG] " +
+                    "ni el bloque, así que no se registra como pendiente.",
+    asunto: "{{#tipoEnvio=alcance}}ALCANCE – {{/tipoEnvio}}Remisión de {{asuntoDocs}} – {{areaOrigen_valor}}",
+    campos: [
+      { id: "tipoEnvio", etiqueta: "Tipo de envío", tipo: "lista", requerido: true,
+        opciones: [
+          { valor: "remision", texto: "Remisión" },
+          { valor: "alcance", texto: "Alcance a un correo anterior" }
+        ] },
+      ...CAMPOS_SCII,
+      { id: "areaOrigen", etiqueta: "Área que proporcionó la documentación", tipo: "lista", requerido: true,
+        opciones: [
+          { valor: "CCI", texto: "CCI", html: "la Coordinación de Construcción de Infraestructura (CCI)" },
+          { valor: "CPSI", texto: "CPSI", html: "la Coordinación de Proyectos y Seguimiento Institucional (CPSI)" },
+          { valor: "CCI y CPSI", texto: "CCI y CPSI",
+            html: "la Coordinación de Construcción de Infraestructura (CCI) y la Coordinación de Proyectos y Seguimiento Institucional (CPSI)" }
+        ] },
+      { id: "fechaCorreoArea", etiqueta: "Fecha del correo con que el área entregó (opcional)", tipo: "fecha" },
+      { id: "asuntoDocs", etiqueta: "Qué se remite (para el asunto)", tipo: "texto", requerido: true,
+        placeholder: "MARI 2027 y Nota Metodológica actualizadas",
+        sugerencias: ["Matriz de Administración de Riesgos (MARI) y Nota Metodológica",
+                      "medios de verificación de la Evaluación del SCII"] },
+      { id: "documentos", etiqueta: "Documentos que se adjuntan", tipo: "textoLargo", comoListaNumerada: true, requerido: true,
+        ayuda: "Uno por renglón; salen numerados. Ej.: Nota Metodológica (formato Excel): documento actualizado conforme a la MARI." },
+      { id: "precisiones", etiqueta: "Precisiones adicionales (opcional)", tipo: "textoLargo",
+        ayuda: "Continúa la frase “Asimismo, se hace de su conocimiento que…”. Termina con punto." },
+      { id: "pendientes", etiqueta: "Documentación aún pendiente de entregar (opcional)", tipo: "texto",
+        placeholder: "la Nota Metodológica de la CPSI",
+        ayuda: "Si falta algo por entregar. Sin punto final." }
+    ],
+    cuerpo:
+      "<p>Lic. Maximiliano Ruíz Macías<br>Titular de la Coordinación Técnica de Evaluación y Control</p>" +
+      "<p>P r e s e n t e</p>" +
+      "{{#tipoEnvio=remision}}<p>Me refiero a las actividades correspondientes " + INTRO_SCII +
+      ", a cargo de {{areaOrigen}}.</p><p>Sobre el particular, me{{/tipoEnvio}}" +
+      "{{#tipoEnvio=alcance}}<p>En alcance al correo electrónico de antecedentes, relacionado con las actividades " +
+      "correspondientes " + INTRO_SCII + ", me{{/tipoEnvio}}" +
+      " permito remitir, adjuntos al presente, los archivos proporcionados por {{areaOrigen}}" +
+      "{{#fechaCorreoArea}} mediante correo del {{fechaCorreoArea}}{{/fechaCorreoArea}}, conforme a lo siguiente:</p>" +
+      "{{documentos}}" +
+      "{{#precisiones}}<p>Asimismo, se hace de su conocimiento que {{precisiones}}</p>{{/precisiones}}" +
+      "{{#pendientes}}<p>Por otra parte, se encuentra pendiente de remisión a esta División de Seguimiento y Atención " +
+      "a Auditorías (DSAA) {{pendientes}}; una vez que sea proporcionada, le será enviada a la brevedad posible." +
+      "</p>{{/pendientes}}" +
+      "<p>Lo anterior, con la finalidad de que esa Coordinación Técnica se encuentre en posibilidad de llevar a cabo " +
+      "la revisión y análisis de la documentación remitida y, en su caso, formular las observaciones y " +
+      "recomendaciones que estime procedentes, para dar continuidad a las actividades correspondientes al " +
+      "ejercicio {{anio}}.</p>" +
       "<p>Sin otro particular, reciba un cordial saludo.</p>"
   }
 ];
