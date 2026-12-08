@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Seguimiento CCOPS</title>
 <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-<script src="catalogos.js?v=5"></script>
-<script src="plantillas.js?v=5"></script>
+<script src="catalogos.js?v=6"></script>
+<script src="plantillas.js?v=6"></script>
 <style>
   * { box-sizing: border-box; }
   body { font-family: "Segoe UI", Arial, sans-serif; font-size: 13px; margin: 0; padding: 14px; color: #1f1f1f; }
@@ -33,7 +33,7 @@
   .msg.err { display: block; background: #fde7e9; color: #a4262c; }
   .msg.ok  { display: block; background: #dff6dd; color: #107c10; }
   #preview { display: none; margin-top: 12px; border: 1px solid #c8c6c4; border-radius: 4px; padding: 10px; font-family: Aptos, Calibri, Arial, sans-serif; font-size: 12px; max-height: 360px; overflow: auto; background: #fff; }
-  #preview ul { margin: 4px 0 8px 18px; padding: 0; }
+  #preview ul, #preview ol { margin: 4px 0 8px 18px; padding: 0; }
   #preview .asunto { font-weight: 600; border-bottom: 1px solid #e1dfdd; padding-bottom: 6px; margin-bottom: 6px; }
 </style>
 </head>
@@ -180,10 +180,14 @@ function seleccionarPlantilla(id) {
     if (plantillaActual.prioridad) $("prioridad").value = plantillaActual.prioridad;
   }
   const soloTexto = !!(plantillaActual && plantillaActual.soloTexto);
-  $("seccionSeguimiento").style.display = soloTexto ? "none" : "";
-  $("avisoSoloTexto").style.display = soloTexto ? "" : "none";
-  $("avisoSoloTexto").textContent = soloTexto ? (plantillaActual.avisoSoloTexto ||
-    "Esta plantilla solo inserta el texto: no cambia el asunto ni agrega el bloque de seguimiento.") : "";
+  const sinBloque = !!(plantillaActual && plantillaActual.sinBloque);
+  $("seccionSeguimiento").style.display = (soloTexto || sinBloque) ? "none" : "";
+  $("avisoSoloTexto").style.display = (soloTexto || sinBloque) ? "" : "none";
+  $("avisoSoloTexto").textContent =
+    soloTexto ? (plantillaActual.avisoSoloTexto ||
+      "Esta plantilla solo inserta el texto: no cambia el asunto ni agrega el bloque de seguimiento.") :
+    sinBloque ? (plantillaActual.avisoSoloTexto ||
+      "Esta plantilla escribe el asunto y el texto, pero no agrega [SEG] ni el bloque: no se registra como pendiente.") : "";
   if (plantillaActual) {
     // nada más
   } else {
@@ -304,7 +308,7 @@ function leerValores() {
       valor = "";
     } else if (c.tipo === "multiple") {
       const marcadas = [...el.querySelectorAll("input:checked")].map(i => c.opciones.find(o => o.valor === i.value));
-      texto = unirY(marcadas.map(o => o.texto));
+      texto = unirY(marcadas.map(o => o.enFrase || o.texto));
       html = marcadas.map(o => o.html || escapar(o.texto)).join("<br><br>");
     } else if (c.tipo === "lista") {
       const o = c.opciones.find(o => o.valor === el.value);
@@ -313,10 +317,11 @@ function leerValores() {
       if (el.value) { texto = fechaLarga(el.value, c.conDia); html = escapar(texto); }
     } else if (c.tipo === "textoLargo") {
       const crudo = el.value.trim();
-      if (c.comoLista) {
-        const renglones = crudo.split(/\r?\n/).map(r => r.replace(/^\s*[-•*]\s*/, "").trim()).filter(Boolean);
+      if (c.comoLista || c.comoListaNumerada) {
+        const renglones = crudo.split(/\r?\n/).map(r => r.replace(/^\s*([-•*]|\d+[.)])\s*/, "").trim()).filter(Boolean);
+        const etq = c.comoListaNumerada ? "ol" : "ul";
         texto = renglones.join("; ");
-        html = renglones.length ? "<ul>" + renglones.map(r => `<li>${escapar(r)}</li>`).join("") + "</ul>" : "";
+        html = renglones.length ? `<${etq}>` + renglones.map(r => `<li>${escapar(r)}</li>`).join("") + `</${etq}>` : "";
       } else {
         texto = crudo.replace(/\s+/g, " ");
         html = escapar(crudo).replace(/\r?\n/g, "<br>");
@@ -348,10 +353,11 @@ function rellenar(plantilla, valores, comoHtml) {
       return cumple ? dentro : "";
     });
   } while (s !== previo);
-  s = s.replace(/\{\{(\w+?)(_texto)?\}\}/g, (_, id, esTexto) => {
+  s = s.replace(/\{\{(\w+?)(_texto|_valor)?\}\}/g, (_, id, sufijo) => {
     const v = valores[id];
     if (!v) return "";
-    if (esTexto || !comoHtml) return comoHtml ? escapar(v.texto) : v.texto;
+    if (sufijo === "_valor") return comoHtml ? escapar(v.valor) : v.valor;
+    if (sufijo === "_texto" || !comoHtml) return comoHtml ? escapar(v.texto) : v.texto;
     return v.html;
   });
   return s;
@@ -362,7 +368,7 @@ function actualizarAutollenado() {
   aplicarVisibilidad();
   const v = leerValores();
 
-  if (plantillaActual.soloTexto) { $("fechaHint").textContent = ""; return; }
+  if (plantillaActual.soloTexto || plantillaActual.sinBloque) { $("fechaHint").textContent = ""; return; }
 
   if (!editado.titulo && plantillaActual.asunto) $("titulo").value = rellenar(plantillaActual.asunto, v, false).replace(/\s+/g, " ").trim();
   if (!editado.resumen && plantillaActual.resumen) {
@@ -412,7 +418,7 @@ function validar() {
         return c.mensajePatron || `Revisa el formato de "${c.etiqueta}".`;
       }
     }
-    if (plantillaActual.soloTexto) return null;
+    if (plantillaActual.soloTexto || plantillaActual.sinBloque) return null;
   }
 
   if (!$("titulo").value.trim()) faltan.push("título");
@@ -446,17 +452,23 @@ function armarBloque() {
     linea("Resumen: " + $("resumen").value.trim().replace(/\s+/g, " "));
 }
 
+function asuntoSinBloque() {
+  return rellenar(plantillaActual.asunto || "", leerValores(), false).replace(/\s+/g, " ").trim();
+}
+
 function vistaPrevia() {
   const error = validar();
   if (error) { mensaje(error, "err"); return; }
   limpiarMensaje();
   const p = $("preview");
   const soloTexto = plantillaActual && plantillaActual.soloTexto;
+  const sinBloque = plantillaActual && plantillaActual.sinBloque;
   p.innerHTML = (soloTexto ? '<div class="asunto">Asunto: (no se modifica)</div>'
-                           : `<div class="asunto">Asunto: [SEG] ${escapar($("titulo").value.trim())}</div>`) +
+                : sinBloque ? `<div class="asunto">Asunto: ${escapar(asuntoSinBloque())}</div>`
+                : `<div class="asunto">Asunto: [SEG] ${escapar($("titulo").value.trim())}</div>`) +
                 armarCuerpoPlantilla() +
                 '<div style="color:#a19f9d;font-style:italic">[tu firma y, si es respuesta, el correo anterior]</div>' +
-                (soloTexto ? "" : armarBloque());
+                ((soloTexto || sinBloque) ? "" : armarBloque());
   p.style.display = "block";
   p.scrollIntoView({ behavior: "smooth" });
 }
@@ -475,6 +487,26 @@ function insertar() {
       return;
     }
     const cuerpo = r.value || "";
+
+    // Plantilla sin bloque: asunto (sin [SEG]) + texto
+    if (plantillaActual && plantillaActual.sinBloque) {
+      item.subject.setAsync(asuntoSinBloque(), s => {
+        if (s.status !== Office.AsyncResultStatus.Succeeded) {
+          $("btnInsertar").disabled = false;
+          mensaje("No se pudo escribir el asunto.", "err");
+          return;
+        }
+        item.body.setAsync(armarCuerpoPlantilla() + cuerpo, { coercionType: Office.CoercionType.Html }, b => {
+          $("btnInsertar").disabled = false;
+          if (b.status === Office.AsyncResultStatus.Succeeded) {
+            mensaje("Listo: asunto y texto insertados (sin bloque de seguimiento). Agrega destinatarios y adjuntos, revisa y envía.", "ok");
+          } else {
+            mensaje("No se pudo insertar: " + b.error.message, "err");
+          }
+        });
+      });
+      return;
+    }
 
     // Plantilla de solo texto: va arriba del cuerpo, sin tocar el asunto ni agregar bloque
     if (plantillaActual && plantillaActual.soloTexto) {
