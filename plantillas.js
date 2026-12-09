@@ -26,16 +26,21 @@
        mostrarSi     { campo: "id", valor: "x" } o valor: ["x", "y"]: el campo solo aparece
                      cuando otro campo tiene ese valor (y ese otro campo está visible);
                      un campo oculto no se pide y cuenta como vacío.
+                     Con un campo "multiple", agrega contiene: true (aparece si esa casilla está marcada).
+     En opciones de "multiple": desdeCampos { html, texto, trato, … } toma los datos de otros campos
+       (ej. "Otra persona": { html: "{{otraNombre}}<br>{{otraCargo}}", trato: "{{otraTrato}}" }).
    - cuerpo: HTML del correo. Variables:
        {{id}}         -> valor del campo (en HTML)
        {{id_texto}}   -> valor en texto (en "multiple": "A, B y C")
        {{id_valor}}   -> valor interno de la opción elegida (p. ej. siglas: "CPSI")
-       {{id.prop}}    -> propiedad extra de la opción elegida en una "lista" (p. ej. {{destinatario.trato}})
+       {{id.prop}}    -> propiedad extra de la opción elegida (p. ej. {{destinatario.trato}}); en un
+                         "multiple" une las marcadas: "Estimada arquitecta y estimado arquitecto"
        {{_saludo}}    -> "Buenos días" / "Buenas tardes" / "Buenas noches" según la hora de inserción
        {{#id}}...{{/id}}       -> solo si el campo tiene valor
        {{^id}}...{{/id}}       -> solo si el campo está vacío
        {{#id=valor}}...{{/id}} -> solo si el campo tiene ese valor
        {{^id=valor}}...{{/id}} -> solo si el campo NO tiene ese valor
+       {{#id=varios}} / {{#id=uno}} -> en un "multiple", si hay más de una / exactamente una marcada
 
    Si una opción de "lista" trae diasHabiles, la fecha límite se sugiere sola
    (días hábiles desde hoy, sin contar sábados ni domingos; revisa días inhábiles).
@@ -177,13 +182,26 @@ const INSTRUCCION_SECRETARIO =
 
 /* ---------- Contratos ---------- */
 
-// Trato para "Otra persona"
-const CAMPO_TRATO_OTRO = { id: "destTrato", etiqueta: "Trato", tipo: "texto", requerido: true,
-  sugerencias: ["Estimado arquitecto", "Estimada arquitecta", "Estimado ingeniero", "Estimada ingeniera",
-                "Estimado licenciado", "Estimada licenciada", "Estimado maestro", "Estimada maestra"],
-  mostrarSi: { campo: "destinatario", valor: "otro" } };
-const TRATO_DESTINATARIO =
-  "{{^destinatario=otro}}{{destinatario.trato}}{{/destinatario}}{{#destinatario=otro}}{{destTrato}}{{/destinatario}}";
+// Destinatarios para selección múltiple: todos los titulares + "Otra persona"
+const TITULARES_MULTIPLE = [
+  ...TITULARES.filter(t => t.valor !== "otro"),
+  { valor: "otro", texto: "Otra persona (escribir nombre, cargo y trato)",
+    desdeCampos: { html: "{{otraNombre}}<br>{{otraCargo}}", texto: "{{otraNombre}}", trato: "{{otraTrato}}" } }
+];
+const CAMPOS_DESTINATARIOS_MULTIPLE = [
+  { id: "destinatarios", etiqueta: "Dirigido a (puedes marcar varios)", tipo: "multiple", requerido: true,
+    opciones: TITULARES_MULTIPLE },
+  { id: "otraNombre", etiqueta: "Nombre con grado", tipo: "texto", requerido: true,
+    placeholder: "Ej. Ing. Nombre Apellido Apellido", mostrarSi: { campo: "destinatarios", valor: "otro", contiene: true } },
+  { id: "otraCargo", etiqueta: "Cargo", tipo: "texto", requerido: true,
+    placeholder: "Ej. Titular de la División de …", mostrarSi: { campo: "destinatarios", valor: "otro", contiene: true } },
+  { id: "otraTrato", etiqueta: "Trato", tipo: "texto", requerido: true,
+    sugerencias: ["Estimado arquitecto", "Estimada arquitecta", "Estimado ingeniero", "Estimada ingeniera",
+                  "Estimado licenciado", "Estimada licenciada", "Estimado maestro", "Estimada maestra"],
+    mostrarSi: { campo: "destinatarios", valor: "otro", contiene: true } }
+];
+// Singular / plural según cuántos destinatarios se marcaron
+const S_PLURAL = "{{#destinatarios=varios}}s{{/destinatarios}}";
 
 window.PLANTILLAS = [
   {
@@ -551,16 +569,20 @@ window.PLANTILLAS = [
   }
   ,
   {
-    id: "dpc-convenio-formalizado",
-    nombre: "Contratos: envío de convenio formalizado al área requirente",
+    id: "dpc-formalizado",
+    nombre: "Contratos: envío de contrato o convenio formalizado al área requirente",
     areas: ["DPC"],
     sinBloque: true,
     avisoSoloTexto: "Este correo es informativo: escribe el asunto y el texto, pero no agrega [SEG] ni el bloque, " +
                     "así que no se registra como pendiente.",
-    asunto: "Se envía convenio formalizado {{compromiso}}",
+    asunto: "Se envía {{documento_valor}} formalizado {{compromiso}}{{#nombreCorto}} {{nombreCorto}}{{/nombreCorto}}",
     campos: [
-      ...CAMPOS_DESTINATARIO,
-      CAMPO_TRATO_OTRO,
+      { id: "documento", etiqueta: "Qué se formalizó", tipo: "lista", requerido: true,
+        opciones: [
+          { valor: "contrato", texto: "Contrato" },
+          { valor: "convenio", texto: "Convenio a un contrato" }
+        ] },
+      ...CAMPOS_DESTINATARIOS_MULTIPLE,
       { id: "instruccion", etiqueta: "Por instrucciones de", tipo: "lista", requerido: true,
         opciones: [
           { valor: "DPC", texto: "Titular de la DPC",
@@ -571,11 +593,14 @@ window.PLANTILLAS = [
       { id: "tipoConvenio", etiqueta: "Tipo de convenio (opcional)", tipo: "texto",
         placeholder: "adicional al monto y adicional al plazo",
         sugerencias: ["adicional al monto", "adicional al plazo", "adicional al monto y adicional al plazo", "modificatorio"],
-        ayuda: "Como aparece en la carátula, en minúsculas. Si lo dejas vacío, dice solo “el convenio”." },
+        ayuda: "Como aparece en la carátula, en minúsculas. Si lo dejas vacío, dice solo “el convenio”.",
+        mostrarSi: { campo: "documento", valor: "convenio" } },
+      { id: "numConvenio", etiqueta: "Número de convenio (carátula)", tipo: "texto", requerido: true,
+        placeholder: "2-17150004-5-431038C2-26", mostrarSi: { campo: "documento", valor: "convenio" } },
       { id: "tipoContrato", etiqueta: "Tipo de contrato", tipo: "lista", requerido: true,
         opciones: [
-          { valor: "servicios", texto: "Servicios relacionados con la obra pública" },
-          { valor: "obra", texto: "Obra pública" }
+          { valor: "obra", texto: "Obra pública" },
+          { valor: "servicios", texto: "Servicios relacionados con la obra pública" }
         ] },
       { id: "condicionPago", etiqueta: "Condición de pago", tipo: "lista", requerido: true,
         opciones: [
@@ -583,42 +608,45 @@ window.PLANTILLAS = [
           { valor: "pa", texto: "Precio alzado", html: "a precio alzado" },
           { valor: "mixto", texto: "Mixta", html: "mixta" }
         ] },
-      { id: "numConvenio", etiqueta: "Número de convenio (carátula)", tipo: "texto", requerido: true,
-        placeholder: "2-17150004-5-431038C2-26" },
       { id: "numContrato", etiqueta: "Número de contrato (carátula)", tipo: "texto", requerido: true,
-        placeholder: "2-17150004-5-431038" },
+        placeholder: "2-26170010-4-431143" },
       { id: "compromiso", etiqueta: "Número de compromiso (carátula; va en el asunto)", tipo: "texto", requerido: true,
-        placeholder: "5-431038C2-26" },
-      { id: "objeto", etiqueta: "Objeto del contrato (como aparece en el contrato)", tipo: "textoLargo", requerido: true,
-        placeholder: "la UNIDAD VERIFICADORA DE INSTALACIONES ELÉCTRICAS DURANTE LA EJECUCIÓN DE LOS TRABAJOS DE …",
-        ayuda: "Continúa la frase “…relativo a…”: inicia con el artículo (la, el, los, las)." },
+        placeholder: "4-431143 o 5-431038C2-26" },
+      { id: "nombreCorto", etiqueta: "Nombre corto para el asunto (opcional)", tipo: "texto",
+        placeholder: "PI Parangaricutiro" },
+      { id: "objeto", etiqueta: "Objeto (sin comillas, como aparece en el contrato)", tipo: "textoLargo", requerido: true,
+        placeholder: "PROYECTO INTEGRAL PARA EL DESARROLLO DEL PROYECTO EJECUTIVO Y CONSTRUCCIÓN DE …" },
       { id: "cuandoFirma", etiqueta: "Fecha de firma", tipo: "lista", requerido: true,
         opciones: [
-          { valor: "hoy", texto: "Hoy", html: "el día de hoy" },
-          { valor: "otra", texto: "Otra fecha", html: "" }
+          { valor: "hoy", texto: "Hoy (“el día de hoy”)" },
+          { valor: "otra", texto: "Otra fecha" },
+          { valor: "sin", texto: "No mencionar la fecha" }
         ] },
       { id: "fechaFirma", etiqueta: "Fecha en que se firmó", tipo: "fecha", requerido: true,
         mostrarSi: { campo: "cuandoFirma", valor: "otra" } },
-      { id: "anexos", etiqueta: "Además del convenio, se envía", tipo: "multiple",
+      { id: "anexos", etiqueta: "Además del documento, se envía", tipo: "multiple",
         opciones: [
           { valor: "caratula", texto: "Carátula", enFrase: "la carátula" },
-          { valor: "programa", texto: "Programa de ejecución", enFrase: "el programa de ejecución" },
+          { valor: "programaEjec", texto: "Programa de ejecución", enFrase: "el programa de ejecución" },
+          { valor: "programaGral", texto: "Programa general de trabajo", enFrase: "el programa general de trabajo" },
           { valor: "dictamen", texto: "Dictamen técnico", enFrase: "el dictamen técnico" }
         ] }
     ],
     cuerpo:
-      "<p>" + HTML_DESTINATARIO + "</p>" +
-      "<p>P r e s e n t e</p>" +
-      "<p>" + TRATO_DESTINATARIO + ", por instrucciones {{instruccion}}, me permito informarle que " +
-      "{{#cuandoFirma=hoy}}el día de hoy{{/cuandoFirma}}{{#cuandoFirma=otra}}el {{fechaFirma}}{{/cuandoFirma}} " +
-      "se firmó electrónicamente el convenio{{#tipoConvenio}} {{tipoConvenio}}{{/tipoConvenio}} número {{numConvenio}} " +
-      "al contrato de " +
+      "<p>{{destinatarios}}</p>" +
+      "<p>P r e s e n t e" + S_PLURAL.replace("s{{", " s{{") + "</p>" +
+      "<p>{{destinatarios.trato}}, por instrucciones {{instruccion}}, me permito informarle" + S_PLURAL + " que " +
+      "{{#cuandoFirma=hoy}}el día de hoy {{/cuandoFirma}}{{#cuandoFirma=otra}}el {{fechaFirma}} {{/cuandoFirma}}" +
+      "se firmó electrónicamente el " +
+      "{{#documento=convenio}}convenio{{#tipoConvenio}} {{tipoConvenio}}{{/tipoConvenio}} número {{numConvenio}} al " +
+      "contrato{{/documento}}{{#documento=contrato}}contrato{{/documento}} de " +
       "{{#tipoContrato=servicios}}servicios relacionados con la obra pública{{/tipoContrato}}" +
       "{{#tipoContrato=obra}}obra pública{{/tipoContrato}} bajo la condición de pago {{condicionPago}} número " +
-      "{{numContrato}}, compromiso {{compromiso}}, relativo a {{objeto}}, el cual se adjunta para pronta referencia " +
+      "{{numContrato}}, compromiso {{compromiso}}, relativo a “{{objeto}}”, el cual se adjunta para pronta referencia " +
       "y se puede consultar junto con sus anexos en la dirección electrónica: " +
       "<a href=\"https://upcp-compranet.buengobierno.gob.mx/\">https://upcp-compranet.buengobierno.gob.mx/</a>.</p>" +
       "{{#anexos}}<p>Asimismo, envío {{anexos_texto}}.</p>{{/anexos}}" +
-      "<p>Agradeciendo su atención, le envío un cordial saludo.</p>"
+      "<p>Agradeciendo su atención, {{#destinatarios=varios}}les{{/destinatarios}}{{^destinatarios=varios}}le{{/destinatarios}} " +
+      "envío un cordial saludo.</p>"
   }
 ];
