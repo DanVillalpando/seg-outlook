@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Seguimiento CCOPS</title>
 <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-<script src="catalogos.js?v=6"></script>
-<script src="plantillas.js?v=6"></script>
+<script src="catalogos.js?v=7"></script>
+<script src="plantillas.js?v=7"></script>
 <style>
   * { box-sizing: border-box; }
   body { font-family: "Segoe UI", Arial, sans-serif; font-size: 13px; margin: 0; padding: 14px; color: #1f1f1f; }
@@ -341,7 +341,14 @@ function leerValores() {
 //   {{^id}}…{{/id}}        si el campo está vacío
 //   {{#id=valor}}…{{/id}}  si el campo tiene exactamente ese valor
 //   {{^id=valor}}…{{/id}}  si el campo NO tiene ese valor
+// Valores automáticos disponibles en todas las plantillas
+function saludoSegunHora() {
+  const h = new Date().getHours();
+  return h < 12 ? "Buenos días" : h < 19 ? "Buenas tardes" : "Buenas noches";
+}
+
 function rellenar(plantilla, valores, comoHtml) {
+  plantilla = plantilla.replace(/\{\{_saludo\}\}/g, saludoSegunHora());
   const reSeccion = /\{\{([#^])(\w+)(?:=([\w-]+))?\}\}([\s\S]*?)\{\{\/\2\}\}/g;
   let s = plantilla, previo;
   do {
