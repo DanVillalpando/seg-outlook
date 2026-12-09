@@ -30,6 +30,7 @@
        {{id}}         -> valor del campo (en HTML)
        {{id_texto}}   -> valor en texto (en "multiple": "A, B y C")
        {{id_valor}}   -> valor interno de la opción elegida (p. ej. siglas: "CPSI")
+       {{id.prop}}    -> propiedad extra de la opción elegida en una "lista" (p. ej. {{destinatario.trato}})
        {{_saludo}}    -> "Buenos días" / "Buenas tardes" / "Buenas noches" según la hora de inserción
        {{#id}}...{{/id}}       -> solo si el campo tiene valor
        {{^id}}...{{/id}}       -> solo si el campo está vacío
@@ -45,23 +46,24 @@
 /* ---------- Catálogos compartidos entre plantillas ---------- */
 
 // Titulares a quienes se dirigen los correos (para campos tipo "lista").
+// "trato" se usa en plantillas que abren con "Estimado arquitecto", etc. ({{destinatario.trato}}).
 // La opción "otro" permite escribir nombre y cargo (campos destNombre y destCargo).
 const TITULARES = [
-  { valor: "CPSI", texto: "Arq. Ada Gricelda Bonifaz Villar (Coord. de Proyectos y Seguimiento Institucional)",
+  { trato: "Estimada arquitecta", valor: "CPSI", texto: "Arq. Ada Gricelda Bonifaz Villar (Coord. de Proyectos y Seguimiento Institucional)",
     html: "Arq. Ada Gricelda Bonifaz Villar<br>Titular de la Coordinación de Proyectos y Seguimiento Institucional" },
-  { valor: "DSOP", texto: "Ing. Jorge Ernesto Castro Torres (Div. de Supervisión de Obra Pública)",
+  { trato: "Estimado ingeniero", valor: "DSOP", texto: "Ing. Jorge Ernesto Castro Torres (Div. de Supervisión de Obra Pública)",
     html: "Ing. Jorge Ernesto Castro Torres<br>Titular de la División de Supervisión de Obra Pública" },
-  { valor: "DCPU", texto: "Ing. Carlos Abad Tapia (Div. de Costos y Precios Unitarios)",
+  { trato: "Estimado ingeniero", valor: "DCPU", texto: "Ing. Carlos Abad Tapia (Div. de Costos y Precios Unitarios)",
     html: "Ing. Carlos Abad Tapia<br>Titular de la División de Costos y Precios Unitarios" },
-  { valor: "DEFP", texto: "Lic. Karina Itzel Hernández Ortega (Div. de Estudios y Factibilidad de Proyectos)",
+  { trato: "Estimada licenciada", valor: "DEFP", texto: "Lic. Karina Itzel Hernández Ortega (Div. de Estudios y Factibilidad de Proyectos)",
     html: "Lic. Karina Itzel Hernández Ortega<br>Titular de la División de Estudios y Factibilidad de Proyectos" },
-  { valor: "DEAF", texto: "Lic. Ricardo Ulises Pérez Delgado (Div. de Evaluación y Análisis Financiero)",
+  { trato: "Estimado licenciado", valor: "DEAF", texto: "Lic. Ricardo Ulises Pérez Delgado (Div. de Evaluación y Análisis Financiero)",
     html: "Lic. Ricardo Ulises Pérez Delgado<br>Titular de la División de Evaluación y Análisis Financiero" },
-  { valor: "DPCo", texto: "Mtra. Lucía Ileana Villalón Trujillo (Div. de Procesos de Contratación)",
+  { trato: "Estimada maestra", valor: "DPCo", texto: "Mtra. Lucía Ileana Villalón Trujillo (Div. de Procesos de Contratación)",
     html: "Mtra. Lucía Ileana Villalón Trujillo<br>Titular de la División de Procesos de Contratación" },
-  { valor: "CCI", texto: "Ing. Arq. Alfredo Avelino Palacio Albor (Coord. de Construcción de Infraestructura)",
+  { trato: "Estimado arquitecto", valor: "CCI", texto: "Ing. Arq. Alfredo Avelino Palacio Albor (Coord. de Construcción de Infraestructura)",
     html: "Ing. Arq. Alfredo Avelino Palacio Albor<br>Titular de la Coordinación de Construcción de Infraestructura" },
-  { valor: "CTEC", texto: "Lic. Maximiliano Ruíz Macías (Coord. Técnica de Evaluación y Control)",
+  { trato: "Estimado licenciado", valor: "CTEC", texto: "Lic. Maximiliano Ruíz Macías (Coord. Técnica de Evaluación y Control)",
     html: "Lic. Maximiliano Ruíz Macías<br>Titular de la Coordinación Técnica de Evaluación y Control" },
   { valor: "otro", texto: "Otra persona (escribir nombre y cargo)", html: "" }
 ];
@@ -173,6 +175,16 @@ const INSTRUCCION_SECRETARIO =
   "Por instrucciones del Mtro. César Alexei Carrizales Mayorga, Titular de la Coordinación de Contratación de Obra " +
   "Pública y Servicios y Secretario Técnico del Comité Institucional de Obras Públicas (CIOP)";
 
+/* ---------- Contratos ---------- */
+
+// Trato para "Otra persona"
+const CAMPO_TRATO_OTRO = { id: "destTrato", etiqueta: "Trato", tipo: "texto", requerido: true,
+  sugerencias: ["Estimado arquitecto", "Estimada arquitecta", "Estimado ingeniero", "Estimada ingeniera",
+                "Estimado licenciado", "Estimada licenciada", "Estimado maestro", "Estimada maestra"],
+  mostrarSi: { campo: "destinatario", valor: "otro" } };
+const TRATO_DESTINATARIO =
+  "{{^destinatario=otro}}{{destinatario.trato}}{{/destinatario}}{{#destinatario=otro}}{{destTrato}}{{/destinatario}}";
+
 window.PLANTILLAS = [
   {
     id: "transparencia-turno",
@@ -198,13 +210,13 @@ window.PLANTILLAS = [
         tipo: "multiple",
         requerido: true,
         opciones: [
-          { valor: "DSOP", texto: "Supervisión de Obra Pública",
+          { trato: "Estimado ingeniero", valor: "DSOP", texto: "Supervisión de Obra Pública",
             html: "Ing. Jorge Ernesto Castro Torres<br>Titular de la División de Supervisión de Obra Pública" },
-          { valor: "DEFP", texto: "Estudios y Factibilidad de Proyectos",
+          { trato: "Estimada licenciada", valor: "DEFP", texto: "Estudios y Factibilidad de Proyectos",
             html: "Lic. Karina Itzel Hernández Ortega<br>Titular de la División de Estudios y Factibilidad de Proyectos" },
-          { valor: "DEAF", texto: "Evaluación y Análisis Financiero",
+          { trato: "Estimado licenciado", valor: "DEAF", texto: "Evaluación y Análisis Financiero",
             html: "Lic. Ricardo Ulises Pérez Delgado<br>Titular de la División de Evaluación y Análisis Financiero" },
-          { valor: "DPCo", texto: "Procesos de Contratación",
+          { trato: "Estimada maestra", valor: "DPCo", texto: "Procesos de Contratación",
             html: "Mtra. Lucía Ileana Villalón Trujillo<br>Titular de la División de Procesos de Contratación" }
         ]
       },
@@ -437,8 +449,8 @@ window.PLANTILLAS = [
       ...CAMPOS_SCII,
       { id: "areaOrigen", etiqueta: "Área que proporcionó la documentación", tipo: "lista", requerido: true,
         opciones: [
-          { valor: "CCI", texto: "CCI", html: "la Coordinación de Construcción de Infraestructura (CCI)" },
-          { valor: "CPSI", texto: "CPSI", html: "la Coordinación de Proyectos y Seguimiento Institucional (CPSI)" },
+          { trato: "Estimado arquitecto", valor: "CCI", texto: "CCI", html: "la Coordinación de Construcción de Infraestructura (CCI)" },
+          { trato: "Estimada arquitecta", valor: "CPSI", texto: "CPSI", html: "la Coordinación de Proyectos y Seguimiento Institucional (CPSI)" },
           { valor: "CCI y CPSI", texto: "CCI y CPSI",
             html: "la Coordinación de Construcción de Infraestructura (CCI) y la Coordinación de Proyectos y Seguimiento Institucional (CPSI)" }
         ] },
@@ -536,5 +548,77 @@ window.PLANTILLAS = [
       "{{fechaLimiteComentarios}}.</p>" +
       "<p>Sin otro particular, hago propicia la ocasión para enviarles un cordial saludo.</p>" +
       "<p>A t e n t a m e n t e,</p>"
+  }
+  ,
+  {
+    id: "dpc-convenio-formalizado",
+    nombre: "Contratos: envío de convenio formalizado al área requirente",
+    areas: ["DPC"],
+    sinBloque: true,
+    avisoSoloTexto: "Este correo es informativo: escribe el asunto y el texto, pero no agrega [SEG] ni el bloque, " +
+                    "así que no se registra como pendiente.",
+    asunto: "Se envía convenio formalizado {{compromiso}}",
+    campos: [
+      ...CAMPOS_DESTINATARIO,
+      CAMPO_TRATO_OTRO,
+      { id: "instruccion", etiqueta: "Por instrucciones de", tipo: "lista", requerido: true,
+        opciones: [
+          { valor: "DPC", texto: "Titular de la DPC",
+            html: "de la Mtra. Lucía Ileana Villalón Trujillo, Titular de la División de Procesos de Contratación" },
+          { valor: "CCOPS", texto: "Titular de la CCOPS",
+            html: "del Mtro. César Alexei Carrizales Mayorga, Titular de la Coordinación de Contratación de Obra Pública y Servicios" }
+        ] },
+      { id: "tipoConvenio", etiqueta: "Tipo de convenio (opcional)", tipo: "texto",
+        placeholder: "adicional al monto y adicional al plazo",
+        sugerencias: ["adicional al monto", "adicional al plazo", "adicional al monto y adicional al plazo", "modificatorio"],
+        ayuda: "Como aparece en la carátula, en minúsculas. Si lo dejas vacío, dice solo “el convenio”." },
+      { id: "tipoContrato", etiqueta: "Tipo de contrato", tipo: "lista", requerido: true,
+        opciones: [
+          { valor: "servicios", texto: "Servicios relacionados con la obra pública" },
+          { valor: "obra", texto: "Obra pública" }
+        ] },
+      { id: "condicionPago", etiqueta: "Condición de pago", tipo: "lista", requerido: true,
+        opciones: [
+          { valor: "pu", texto: "Precios unitarios", html: "a precios unitarios" },
+          { valor: "pa", texto: "Precio alzado", html: "a precio alzado" },
+          { valor: "mixto", texto: "Mixta", html: "mixta" }
+        ] },
+      { id: "numConvenio", etiqueta: "Número de convenio (carátula)", tipo: "texto", requerido: true,
+        placeholder: "2-17150004-5-431038C2-26" },
+      { id: "numContrato", etiqueta: "Número de contrato (carátula)", tipo: "texto", requerido: true,
+        placeholder: "2-17150004-5-431038" },
+      { id: "compromiso", etiqueta: "Número de compromiso (carátula; va en el asunto)", tipo: "texto", requerido: true,
+        placeholder: "5-431038C2-26" },
+      { id: "objeto", etiqueta: "Objeto del contrato (como aparece en el contrato)", tipo: "textoLargo", requerido: true,
+        placeholder: "la UNIDAD VERIFICADORA DE INSTALACIONES ELÉCTRICAS DURANTE LA EJECUCIÓN DE LOS TRABAJOS DE …",
+        ayuda: "Continúa la frase “…relativo a…”: inicia con el artículo (la, el, los, las)." },
+      { id: "cuandoFirma", etiqueta: "Fecha de firma", tipo: "lista", requerido: true,
+        opciones: [
+          { valor: "hoy", texto: "Hoy", html: "el día de hoy" },
+          { valor: "otra", texto: "Otra fecha", html: "" }
+        ] },
+      { id: "fechaFirma", etiqueta: "Fecha en que se firmó", tipo: "fecha", requerido: true,
+        mostrarSi: { campo: "cuandoFirma", valor: "otra" } },
+      { id: "anexos", etiqueta: "Además del convenio, se envía", tipo: "multiple",
+        opciones: [
+          { valor: "caratula", texto: "Carátula", enFrase: "la carátula" },
+          { valor: "programa", texto: "Programa de ejecución", enFrase: "el programa de ejecución" },
+          { valor: "dictamen", texto: "Dictamen técnico", enFrase: "el dictamen técnico" }
+        ] }
+    ],
+    cuerpo:
+      "<p>" + HTML_DESTINATARIO + "</p>" +
+      "<p>P r e s e n t e</p>" +
+      "<p>" + TRATO_DESTINATARIO + ", por instrucciones {{instruccion}}, me permito informarle que " +
+      "{{#cuandoFirma=hoy}}el día de hoy{{/cuandoFirma}}{{#cuandoFirma=otra}}el {{fechaFirma}}{{/cuandoFirma}} " +
+      "se firmó electrónicamente el convenio{{#tipoConvenio}} {{tipoConvenio}}{{/tipoConvenio}} número {{numConvenio}} " +
+      "al contrato de " +
+      "{{#tipoContrato=servicios}}servicios relacionados con la obra pública{{/tipoContrato}}" +
+      "{{#tipoContrato=obra}}obra pública{{/tipoContrato}} bajo la condición de pago {{condicionPago}} número " +
+      "{{numContrato}}, compromiso {{compromiso}}, relativo a {{objeto}}, el cual se adjunta para pronta referencia " +
+      "y se puede consultar junto con sus anexos en la dirección electrónica: " +
+      "<a href=\"https://upcp-compranet.buengobierno.gob.mx/\">https://upcp-compranet.buengobierno.gob.mx/</a>.</p>" +
+      "{{#anexos}}<p>Asimismo, envío {{anexos_texto}}.</p>{{/anexos}}" +
+      "<p>Agradeciendo su atención, le envío un cordial saludo.</p>"
   }
 ];
