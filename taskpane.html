@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Seguimiento CCOPS</title>
 <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-<script src="catalogos.js?v=7"></script>
-<script src="plantillas.js?v=7"></script>
+<script src="catalogos.js?v=8"></script>
+<script src="plantillas.js?v=8"></script>
 <style>
   * { box-sizing: border-box; }
   body { font-family: "Segoe UI", Arial, sans-serif; font-size: 13px; margin: 0; padding: 14px; color: #1f1f1f; }
@@ -301,7 +301,7 @@ function leerValores() {
 
   plantillaActual.campos.forEach(c => {
     const el = $("c_" + c.id);
-    let texto = "", html = "", valor = crudos[c.id];
+    let texto = "", html = "", valor = crudos[c.id], opcion = null;
     const visible = campoVisible(c, crudos);
 
     if (!visible) {
@@ -312,7 +312,7 @@ function leerValores() {
       html = marcadas.map(o => o.html || escapar(o.texto)).join("<br><br>");
     } else if (c.tipo === "lista") {
       const o = c.opciones.find(o => o.valor === el.value);
-      if (o) { texto = o.texto; html = (o.html !== undefined) ? o.html : escapar(o.texto); }
+      if (o) { texto = o.texto; html = (o.html !== undefined) ? o.html : escapar(o.texto); opcion = o; }
     } else if (c.tipo === "fecha") {
       if (el.value) { texto = fechaLarga(el.value, c.conDia); html = escapar(texto); }
     } else if (c.tipo === "textoLargo") {
@@ -330,7 +330,7 @@ function leerValores() {
       texto = el.value.trim();
       html = escapar(texto);
     }
-    v[c.id] = { valor, texto, html, vacio: !texto, visible };
+    v[c.id] = { valor, texto, html, vacio: !texto, visible, opcion };
   });
   return v;
 }
@@ -360,6 +360,11 @@ function rellenar(plantilla, valores, comoHtml) {
       return cumple ? dentro : "";
     });
   } while (s !== previo);
+  s = s.replace(/\{\{(\w+)\.(\w+)\}\}/g, (_, id, prop) => {
+    const v = valores[id];
+    const dato = v && v.opcion && v.opcion[prop] !== undefined ? String(v.opcion[prop]) : "";
+    return comoHtml ? escapar(dato) : dato;
+  });
   s = s.replace(/\{\{(\w+?)(_texto|_valor)?\}\}/g, (_, id, sufijo) => {
     const v = valores[id];
     if (!v) return "";
