@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Seguimiento CCOPS</title>
 <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-<script src="catalogos.js?v=8"></script>
-<script src="plantillas.js?v=8"></script>
+<script src="catalogos.js?v=9"></script>
+<script src="plantillas.js?v=9"></script>
 <style>
   * { box-sizing: border-box; }
   body { font-family: "Segoe UI", Arial, sans-serif; font-size: 13px; margin: 0; padding: 14px; color: #1f1f1f; }
@@ -206,6 +206,7 @@ function campoVisible(c, valoresCrudos, profundidad = 0) {
   if (padre && !campoVisible(padre, valoresCrudos, profundidad + 1)) return false;
   const actual = valoresCrudos[c.mostrarSi.campo] || "";
   const esperado = [].concat(c.mostrarSi.valor);
+  if (c.mostrarSi.contiene) return actual.split(",").some(x => esperado.includes(x));
   return esperado.includes(actual);
 }
 
@@ -301,13 +302,13 @@ function leerValores() {
 
   plantillaActual.campos.forEach(c => {
     const el = $("c_" + c.id);
-    let texto = "", html = "", valor = crudos[c.id], opcion = null;
+    let texto = "", html = "", valor = crudos[c.id], opcion = null, marcadas = [];
     const visible = campoVisible(c, crudos);
 
     if (!visible) {
       valor = "";
     } else if (c.tipo === "multiple") {
-      const marcadas = [...el.querySelectorAll("input:checked")].map(i => c.opciones.find(o => o.valor === i.value));
+      marcadas = [...el.querySelectorAll("input:checked")].map(i => c.opciones.find(o => o.valor === i.value));
       texto = unirY(marcadas.map(o => o.enFrase || o.texto));
       html = marcadas.map(o => o.html || escapar(o.texto)).join("<br><br>");
     } else if (c.tipo === "lista") {
@@ -330,7 +331,24 @@ function leerValores() {
       texto = el.value.trim();
       html = escapar(texto);
     }
-    v[c.id] = { valor, texto, html, vacio: !texto, visible, opcion };
+    v[c.id] = { valor, texto, html, vacio: !texto, visible, opcion, marcadas, cuenta: marcadas.length };
+  });
+
+  // Opciones de "multiple" que toman sus datos de otros campos (ej. "Otra persona")
+  plantillaActual.campos.filter(c => c.tipo === "multiple").forEach(c => {
+    const d = v[c.id];
+    if (!d.visible || !d.marcadas.some(o => o.desdeCampos)) return;
+    d.marcadas = d.marcadas.map(o => {
+      if (!o.desdeCampos) return o;
+      const r = { valor: o.valor };
+      for (const [prop, plantilla] of Object.entries(o.desdeCampos)) {
+        r[prop] = rellenar(plantilla, v, prop === "html");
+      }
+      return r;
+    });
+    d.texto = unirY(d.marcadas.map(o => o.enFrase || o.texto));
+    d.html = d.marcadas.map(o => o.html || escapar(o.texto || "")).join("<br><br>");
+    d.vacio = !d.texto;
   });
   return v;
 }
@@ -355,14 +373,32 @@ function rellenar(plantilla, valores, comoHtml) {
     previo = s;
     s = s.replace(reSeccion, (_, signo, id, val, dentro) => {
       const v = valores[id];
-      let cumple = val !== undefined ? !!(v && v.valor === val) : !!(v && !v.vacio);
+      let cumple;
+      if (val === "varios") cumple = !!(v && v.cuenta > 1);
+      else if (val === "uno") cumple = !!(v && v.cuenta === 1);
+      else cumple = val !== undefined ? !!(v && v.valor === val) : !!(v && !v.vacio);
       if (signo === "^") cumple = !cumple;
       return cumple ? dentro : "";
     });
   } while (s !== previo);
   s = s.replace(/\{\{(\w+)\.(\w+)\}\}/g, (_, id, prop) => {
     const v = valores[id];
-    const dato = v && v.opcion && v.opcion[prop] !== undefined ? String(v.opcion[prop]) : "";
+    let dato = "";
+    if (v && v.marcadas && v.marcadas.length) {
+      let partes = v.marcadas.map(o => o[prop]).filter(Boolean).map(String);
+      if (prop === "trato") {
+        // "Estimado ingeniero" ×2 -> "Estimados ingenieros"
+        const cuenta = new Map();
+        partes.forEach(x => cuenta.set(x.toLowerCase(), (cuenta.get(x.toLowerCase()) || 0) + 1));
+        const vistos = new Set();
+        partes = partes.filter(x => !vistos.has(x.toLowerCase()) && vistos.add(x.toLowerCase()))
+                       .map(x => cuenta.get(x.toLowerCase()) > 1 ? x.split(" ").map(w => w + "s").join(" ") : x);
+      }
+      partes = partes.map((x, i) => i === 0 ? x : x.charAt(0).toLowerCase() + x.slice(1));
+      dato = unirY(partes);
+    } else if (v && v.opcion && v.opcion[prop] !== undefined) {
+      dato = String(v.opcion[prop]);
+    }
     return comoHtml ? escapar(dato) : dato;
   });
   s = s.replace(/\{\{(\w+?)(_texto|_valor)?\}\}/g, (_, id, sufijo) => {
