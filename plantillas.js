@@ -30,6 +30,7 @@
        {{id}}         -> valor del campo (en HTML)
        {{id_texto}}   -> valor en texto (en "multiple": "A, B y C")
        {{id_valor}}   -> valor interno de la opción elegida (p. ej. siglas: "CPSI")
+       {{_saludo}}    -> "Buenos días" / "Buenas tardes" / "Buenas noches" según la hora de inserción
        {{#id}}...{{/id}}       -> solo si el campo tiene valor
        {{^id}}...{{/id}}       -> solo si el campo está vacío
        {{#id=valor}}...{{/id}} -> solo si el campo tiene ese valor
@@ -149,6 +150,28 @@ const COPIAS_DSAA = [
   { valor: "MAMC", texto: "Lic. Miguel Ángel Montoya Chávez", enFrase: "al Lic. Miguel Ángel Montoya Chávez" },
   { valor: "FMA", texto: "Lic. Fernando Mendoza Aquino", enFrase: "al Lic. Fernando Mendoza Aquino" }
 ];
+
+/* ---------- Comité Institucional de Obras Públicas (CIOP) ---------- */
+
+const CAMPOS_SESION_CIOP = [
+  { id: "tipoSesion", etiqueta: "Tipo de sesión", tipo: "lista", requerido: true,
+    opciones: [
+      { valor: "ordinaria", texto: "Ordinaria" },
+      { valor: "extraordinaria", texto: "Extraordinaria" }
+    ] },
+  { id: "numSesion", etiqueta: "Número de sesión", tipo: "texto", requerido: true, placeholder: "08",
+    patron: "^[0-9]{2}$", mensajePatron: "El número de sesión va a dos dígitos, ej. 08." },
+  { id: "anioSesion", etiqueta: "Año", tipo: "numero", requerido: true, placeholder: "2026",
+    patron: "^20[0-9]{2}$", mensajePatron: "El año debe tener cuatro dígitos, ej. 2026." }
+];
+// "Sesión Ordinaria 08/2026"
+const NOMBRE_SESION = "Sesión {{tipoSesion_texto}} {{numSesion}}/{{anioSesion}}";
+// "Sesión Ordinaria número 08/2026"
+const NOMBRE_SESION_NUMERO = "Sesión {{tipoSesion_texto}} número {{numSesion}}/{{anioSesion}}";
+
+const INSTRUCCION_SECRETARIO =
+  "Por instrucciones del Mtro. César Alexei Carrizales Mayorga, Titular de la Coordinación de Contratación de Obra " +
+  "Pública y Servicios y Secretario Técnico del Comité Institucional de Obras Públicas (CIOP)";
 
 window.PLANTILLAS = [
   {
@@ -451,5 +474,67 @@ window.PLANTILLAS = [
       "recomendaciones que estime procedentes, para dar continuidad a las actividades correspondientes al " +
       "ejercicio {{anio}}.</p>" +
       "<p>Sin otro particular, reciba un cordial saludo.</p>"
+  }
+  ,
+  {
+    id: "ciop-solicitud-temas",
+    nombre: "CIOP: solicitud de temas para la próxima sesión",
+    areas: ["DPC"],
+    tipoAsunto: "Atención de correo",
+    prioridad: "Media",
+    asunto: "Solicitud de temas CIOP – " + NOMBRE_SESION,
+    resumen: "Solicitud a los integrantes del CIOP de asuntos para la " + NOMBRE_SESION +
+             " ({{fechaSesion}}); recepción hasta el {{fechaLimiteTemas}}.",
+    campos: [
+      ...CAMPOS_SESION_CIOP,
+      { id: "fechaSesion", etiqueta: "Fecha de la sesión", tipo: "fecha", conDia: true, requerido: true },
+      { id: "calendario", etiqueta: "Origen de la fecha", tipo: "multiple",
+        opciones: [ { valor: "si", texto: "La sesión está en el Calendario de Sesiones Ordinarias" } ],
+        ayuda: "Desmárcalo para sesiones extraordinarias o fuera de calendario." },
+      { id: "fechaLimiteTemas", etiqueta: "Fecha límite para recibir asuntos", tipo: "fecha", conDia: true,
+        requerido: true, esFechaLimite: true }
+    ],
+    cuerpo:
+      "<p>Estimados Miembros Titulares, Suplentes e Invitados del<br>Comité Institucional de Obras Públicas (CIOP)</p>" +
+      "<p>{{_saludo}}</p>" +
+      "<p>" + INSTRUCCION_SECRETARIO + ", me permito informarles que" +
+      "{{#calendario}}, conforme al Calendario de Sesiones Ordinarias {{anioSesion}} del CIOP,{{/calendario}} " +
+      "se tiene programada la " + NOMBRE_SESION + " para el {{fechaSesion}}, por lo que agradeceré a ustedes su " +
+      "amable apoyo, a fin de comunicar si cuentan con algún asunto a presentar ante el Comité para la citada sesión, " +
+      "solicitando, en su caso, que sea remitido con el soporte correspondiente, con la finalidad de consolidar y " +
+      "preparar la carpeta de manera oportuna.</p>" +
+      "<p>No omito mencionar que la fecha límite para la recepción de asuntos será el {{fechaLimiteTemas}}.</p>" +
+      "<p>Sin otro particular, hago propicia la ocasión para enviarles un cordial saludo.</p>" +
+      "<p>A t e n t a m e n t e,</p>"
+  },
+  {
+    id: "ciop-revision-acta",
+    nombre: "CIOP: envío de acta para revisión",
+    areas: ["DPC"],
+    tipoAsunto: "Atención de correo",
+    prioridad: "Media",
+    asunto: "Envío de acta para revisión – " + NOMBRE_SESION + " CIOP",
+    resumen: "Envío del acta de la " + NOMBRE_SESION + " del CIOP para revisión de los asistentes; comentarios a " +
+             "más tardar el {{fechaLimiteComentarios}}.",
+    campos: [
+      ...CAMPOS_SESION_CIOP,
+      { id: "fechaCelebrada", etiqueta: "Fecha en que se celebró la sesión", tipo: "fecha", requerido: true },
+      { id: "fechaLimiteComentarios", etiqueta: "Fecha límite para enviar comentarios", tipo: "fecha", conDia: true,
+        requerido: true, esFechaLimite: true }
+    ],
+    cuerpo:
+      "<p>Estimados integrantes Titulares y Suplentes del<br>Comité Institucional de Obras Públicas (CIOP)</p>" +
+      "<p>{{_saludo}}</p>" +
+      "<p>" + INSTRUCCION_SECRETARIO + ", me permito hacer llegar en versión editable el Acta de la " +
+      NOMBRE_SESION_NUMERO + " del CIOP, celebrada el {{fechaCelebrada}}, con la finalidad de solicitar su amable " +
+      "apoyo para que sea revisada en su carácter de asistentes, realizando los comentarios que consideren " +
+      "pertinentes por este medio, a fin de que posteriormente sea impresa y enviada para recabar sus firmas " +
+      "autógrafas, en cumplimiento a lo dispuesto en el Manual de Integración y Funcionamiento de los Comités de " +
+      "Obras Públicas del IMSS, numerales 7.3.2. “Funciones del Secretario Técnico”, viñeta cuatro, y 7.3.3. " +
+      "“Funciones de las y los Vocales”, viñeta tres.</p>" +
+      "<p>Derivado de lo anterior, mucho agradeceré su apoyo para que dichos comentarios se envíen a más tardar el " +
+      "{{fechaLimiteComentarios}}.</p>" +
+      "<p>Sin otro particular, hago propicia la ocasión para enviarles un cordial saludo.</p>" +
+      "<p>A t e n t a m e n t e,</p>"
   }
 ];
