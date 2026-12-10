@@ -5,6 +5,7 @@
    - id, nombre: identificador y nombre que ve el usuario.
    - areas: áreas que la pueden usar (["*"] = todas).
    - tipoAsunto: tipo fijo para el bloque de seguimiento (debe existir en catalogos.js).
+                 Puede depender de los campos: "{{#documento=convenio}}Convenio modificatorio{{/documento}}…"
    - prioridad: prioridad sugerida (el usuario la puede cambiar).
    - asunto: título del asunto; el complemento antepone "[SEG] ".
    - resumen: resumen sugerido para el bloque (editable).
@@ -27,6 +28,7 @@
                      cuando otro campo tiene ese valor (y ese otro campo está visible);
                      un campo oculto no se pide y cuenta como vacío.
                      Con un campo "multiple", agrega contiene: true (aparece si esa casilla está marcada).
+                     { campo: "id", conValor: true }: aparece cuando el otro campo tiene cualquier texto.
      En opciones de "multiple": desdeCampos { html, texto, trato, … } toma los datos de otros campos
        (ej. "Otra persona": { html: "{{otraNombre}}<br>{{otraCargo}}", trato: "{{otraTrato}}" }).
    - cuerpo: HTML del correo. Variables:
@@ -70,6 +72,8 @@ const TITULARES = [
     html: "Ing. Arq. Alfredo Avelino Palacio Albor<br>Titular de la Coordinación de Construcción de Infraestructura" },
   { trato: "Estimado licenciado", valor: "CTEC", texto: "Lic. Maximiliano Ruíz Macías (Coord. Técnica de Evaluación y Control)",
     html: "Lic. Maximiliano Ruíz Macías<br>Titular de la Coordinación Técnica de Evaluación y Control" },
+  { trato: "Estimada licenciada", valor: "DJCC", texto: "Lic. Viridiana Sánchez Limón (Div. de Dictamen Jurídico de Contratos y Convenios)",
+    html: "Lic. Viridiana Sánchez Limón<br>Titular de la División de Dictamen Jurídico de Contratos y Convenios" },
   { valor: "otro", texto: "Otra persona (escribir nombre y cargo)", html: "" }
 ];
 
@@ -202,6 +206,62 @@ const CAMPOS_DESTINATARIOS_MULTIPLE = [
 ];
 // Singular / plural según cuántos destinatarios se marcaron
 const S_PLURAL = "{{#destinatarios=varios}}s{{/destinatarios}}";
+
+const CAMPO_INSTRUCCION = { id: "instruccion", etiqueta: "Por instrucciones de", tipo: "lista", requerido: true,
+  opciones: [
+    { valor: "DPC", texto: "Titular de la DPC",
+      html: "de la Mtra. Lucía Ileana Villalón Trujillo, Titular de la División de Procesos de Contratación" },
+    { valor: "CCOPS", texto: "Titular de la CCOPS",
+      html: "del Mtro. César Alexei Carrizales Mayorga, Titular de la Coordinación de Contratación de Obra Pública y Servicios" }
+  ] };
+
+// Datos del instrumento: contrato o convenio a un contrato (como en la carátula)
+const CAMPOS_INSTRUMENTO = [
+  { id: "documento", etiqueta: "Instrumento", tipo: "lista", requerido: true,
+    opciones: [
+      { valor: "contrato", texto: "Contrato" },
+      { valor: "convenio", texto: "Convenio a un contrato" }
+    ] },
+  { id: "tipoConvenio", etiqueta: "Tipo de convenio (opcional)", tipo: "texto",
+    placeholder: "adicional al monto y adicional al plazo",
+    sugerencias: ["adicional al monto", "adicional al plazo", "adicional al monto y adicional al plazo", "modificatorio"],
+    ayuda: "Como aparece en la carátula, en minúsculas. Si lo dejas vacío, dice solo “convenio”.",
+    mostrarSi: { campo: "documento", valor: "convenio" } },
+  { id: "numConvenio", etiqueta: "Número de convenio (carátula)", tipo: "texto", requerido: true,
+    placeholder: "2-17150004-5-431038C2-26", mostrarSi: { campo: "documento", valor: "convenio" } },
+  { id: "tipoContrato", etiqueta: "Tipo de contrato", tipo: "lista", requerido: true,
+    opciones: [
+      { valor: "obra", texto: "Obra pública" },
+      { valor: "servicios", texto: "Servicios relacionados con la obra pública" }
+    ] },
+  { id: "condicionPago", etiqueta: "Condición de pago", tipo: "lista", requerido: true,
+    opciones: [
+      { valor: "pu", texto: "Precios unitarios", html: "a precios unitarios" },
+      { valor: "pa", texto: "Precio alzado", html: "a precio alzado" },
+      { valor: "mixto", texto: "Mixta", html: "mixta" }
+    ] },
+  { id: "numContrato", etiqueta: "Número de contrato (carátula)", tipo: "texto", requerido: true,
+    placeholder: "2-26170010-4-431143" },
+  { id: "objeto", etiqueta: "Objeto (sin comillas, como aparece en el contrato)", tipo: "textoLargo", requerido: true,
+    placeholder: "PROYECTO INTEGRAL PARA EL DESARROLLO DEL PROYECTO EJECUTIVO Y CONSTRUCCIÓN DE …" }
+];
+// "convenio adicional al plazo número X al contrato de obra pública bajo la condición de pago a precio alzado número Y"
+const DESC_INSTRUMENTO =
+  "{{#documento=convenio}}convenio{{#tipoConvenio}} {{tipoConvenio}}{{/tipoConvenio}} número {{numConvenio}} al " +
+  "contrato{{/documento}}{{#documento=contrato}}contrato{{/documento}} de " +
+  "{{#tipoContrato=servicios}}servicios relacionados con la obra pública{{/tipoContrato}}" +
+  "{{#tipoContrato=obra}}obra pública{{/tipoContrato}} bajo la condición de pago {{condicionPago}} número {{numContrato}}";
+const TIPO_ASUNTO_INSTRUMENTO =
+  "{{#documento=convenio}}Convenio modificatorio{{/documento}}{{^documento=convenio}}Contrato{{/documento}}";
+const CAMPO_COMPROMISO = { id: "compromiso", etiqueta: "Número de compromiso (carátula; va en el asunto)", tipo: "texto",
+  requerido: true, placeholder: "4-431143 o 5-431038C2-26" };
+const CAMPO_NOMBRE_CORTO = { id: "nombreCorto", etiqueta: "Nombre corto para el asunto (opcional)", tipo: "texto",
+  placeholder: "UMF PARANGARICUTIRO, MICH." };
+const CAMPO_FECHA_FORMALIZACION = { id: "fechaFormalizacion", etiqueta: "Fecha de formalización en ComprasMX",
+  tipo: "fecha", conDia: true, requerido: true };
+
+// Dictamen Jurídico
+const HTML_DJCC = TITULARES.find(t => t.valor === "DJCC").html;
 
 window.PLANTILLAS = [
   {
@@ -577,45 +637,11 @@ window.PLANTILLAS = [
                     "así que no se registra como pendiente.",
     asunto: "Se envía {{documento_valor}} formalizado {{compromiso}}{{#nombreCorto}} {{nombreCorto}}{{/nombreCorto}}",
     campos: [
-      { id: "documento", etiqueta: "Qué se formalizó", tipo: "lista", requerido: true,
-        opciones: [
-          { valor: "contrato", texto: "Contrato" },
-          { valor: "convenio", texto: "Convenio a un contrato" }
-        ] },
+      ...CAMPOS_INSTRUMENTO,
       ...CAMPOS_DESTINATARIOS_MULTIPLE,
-      { id: "instruccion", etiqueta: "Por instrucciones de", tipo: "lista", requerido: true,
-        opciones: [
-          { valor: "DPC", texto: "Titular de la DPC",
-            html: "de la Mtra. Lucía Ileana Villalón Trujillo, Titular de la División de Procesos de Contratación" },
-          { valor: "CCOPS", texto: "Titular de la CCOPS",
-            html: "del Mtro. César Alexei Carrizales Mayorga, Titular de la Coordinación de Contratación de Obra Pública y Servicios" }
-        ] },
-      { id: "tipoConvenio", etiqueta: "Tipo de convenio (opcional)", tipo: "texto",
-        placeholder: "adicional al monto y adicional al plazo",
-        sugerencias: ["adicional al monto", "adicional al plazo", "adicional al monto y adicional al plazo", "modificatorio"],
-        ayuda: "Como aparece en la carátula, en minúsculas. Si lo dejas vacío, dice solo “el convenio”.",
-        mostrarSi: { campo: "documento", valor: "convenio" } },
-      { id: "numConvenio", etiqueta: "Número de convenio (carátula)", tipo: "texto", requerido: true,
-        placeholder: "2-17150004-5-431038C2-26", mostrarSi: { campo: "documento", valor: "convenio" } },
-      { id: "tipoContrato", etiqueta: "Tipo de contrato", tipo: "lista", requerido: true,
-        opciones: [
-          { valor: "obra", texto: "Obra pública" },
-          { valor: "servicios", texto: "Servicios relacionados con la obra pública" }
-        ] },
-      { id: "condicionPago", etiqueta: "Condición de pago", tipo: "lista", requerido: true,
-        opciones: [
-          { valor: "pu", texto: "Precios unitarios", html: "a precios unitarios" },
-          { valor: "pa", texto: "Precio alzado", html: "a precio alzado" },
-          { valor: "mixto", texto: "Mixta", html: "mixta" }
-        ] },
-      { id: "numContrato", etiqueta: "Número de contrato (carátula)", tipo: "texto", requerido: true,
-        placeholder: "2-26170010-4-431143" },
-      { id: "compromiso", etiqueta: "Número de compromiso (carátula; va en el asunto)", tipo: "texto", requerido: true,
-        placeholder: "4-431143 o 5-431038C2-26" },
-      { id: "nombreCorto", etiqueta: "Nombre corto para el asunto (opcional)", tipo: "texto",
-        placeholder: "PI Parangaricutiro" },
-      { id: "objeto", etiqueta: "Objeto (sin comillas, como aparece en el contrato)", tipo: "textoLargo", requerido: true,
-        placeholder: "PROYECTO INTEGRAL PARA EL DESARROLLO DEL PROYECTO EJECUTIVO Y CONSTRUCCIÓN DE …" },
+      CAMPO_INSTRUCCION,
+      CAMPO_COMPROMISO,
+      { ...CAMPO_NOMBRE_CORTO, placeholder: "PI Parangaricutiro" },
       { id: "cuandoFirma", etiqueta: "Fecha de firma", tipo: "lista", requerido: true,
         opciones: [
           { valor: "hoy", texto: "Hoy (“el día de hoy”)" },
@@ -637,16 +663,94 @@ window.PLANTILLAS = [
       "<p>P r e s e n t e" + S_PLURAL.replace("s{{", " s{{") + "</p>" +
       "<p>{{destinatarios.trato}}, por instrucciones {{instruccion}}, me permito informarle" + S_PLURAL + " que " +
       "{{#cuandoFirma=hoy}}el día de hoy {{/cuandoFirma}}{{#cuandoFirma=otra}}el {{fechaFirma}} {{/cuandoFirma}}" +
-      "se firmó electrónicamente el " +
-      "{{#documento=convenio}}convenio{{#tipoConvenio}} {{tipoConvenio}}{{/tipoConvenio}} número {{numConvenio}} al " +
-      "contrato{{/documento}}{{#documento=contrato}}contrato{{/documento}} de " +
-      "{{#tipoContrato=servicios}}servicios relacionados con la obra pública{{/tipoContrato}}" +
-      "{{#tipoContrato=obra}}obra pública{{/tipoContrato}} bajo la condición de pago {{condicionPago}} número " +
-      "{{numContrato}}, compromiso {{compromiso}}, relativo a “{{objeto}}”, el cual se adjunta para pronta referencia " +
+      "se firmó electrónicamente el " + DESC_INSTRUMENTO +
+      ", compromiso {{compromiso}}, relativo a “{{objeto}}”, el cual se adjunta para pronta referencia " +
       "y se puede consultar junto con sus anexos en la dirección electrónica: " +
       "<a href=\"https://upcp-compranet.buengobierno.gob.mx/\">https://upcp-compranet.buengobierno.gob.mx/</a>.</p>" +
       "{{#anexos}}<p>Asimismo, envío {{anexos_texto}}.</p>{{/anexos}}" +
       "<p>Agradeciendo su atención, {{#destinatarios=varios}}les{{/destinatarios}}{{^destinatarios=varios}}le{{/destinatarios}} " +
       "envío un cordial saludo.</p>"
+  }
+  ,
+  {
+    id: "dpc-revision-dj",
+    nombre: "Contratos: solicitud de revisión jurídica y dictaminación (DJCC)",
+    areas: ["DPC"],
+    tipoAsunto: TIPO_ASUNTO_INSTRUMENTO,
+    prioridad: "Alta",
+    asunto: "Atenta solicitud de revisión de {{documento_valor}} {{compromiso}}{{#nombreCorto}} {{nombreCorto}}{{/nombreCorto}}",
+    resumen: "Solicitud a la DJCC de revisión legal y dictaminación del {{documento_valor}} {{compromiso}}" +
+             "{{#nombreCorto}} ({{nombreCorto}}){{/nombreCorto}}; formalización programada para el {{fechaFormalizacion}}.",
+    campos: [
+      CAMPO_INSTRUCCION,
+      ...CAMPOS_INSTRUMENTO,
+      CAMPO_COMPROMISO,
+      CAMPO_NOMBRE_CORTO,
+      { id: "liga", etiqueta: "Liga a la carpeta con la documentación soporte", tipo: "texto", requerido: true,
+        placeholder: "https://imssmx-my.sharepoint.com/…",
+        patron: "^https?://\\S+$", mensajePatron: "La liga debe empezar con https:// y no llevar espacios." },
+      { id: "nombreCarpeta", etiqueta: "Nombre de la carpeta (texto del enlace, opcional)", tipo: "texto",
+        placeholder: "Documentacion_N77_Parangaricutiro" },
+      { ...CAMPO_FECHA_FORMALIZACION, esFechaLimite: true }
+    ],
+    cuerpo:
+      "<p>" + HTML_DJCC + "</p>" +
+      "<p>P r e s e n t e</p>" +
+      "<p>Estimada licenciada, por instrucciones {{instruccion}}, en términos del artículo 277 F de la Ley del Seguro " +
+      "Social y del numeral 5.32 de las Políticas, Bases y Lineamientos en Materia de Obras Públicas y Servicios " +
+      "Relacionados con las Mismas del Instituto Mexicano del Seguro Social, me permito compartir para revisión legal " +
+      "y dictaminación el proyecto de " + DESC_INSTRUMENTO + ", respecto del “{{objeto}}”, el cual fue elaborado de " +
+      "conformidad con el modelo de {{documento_valor}} aplicable que se encuentra publicado en la plataforma " +
+      "ComprasMX.</p>" +
+      "<p>En la siguiente liga se integra la documentación soporte, a fin de contar con sus valiosos comentarios y/o " +
+      "visto bueno: <a href=\"{{liga}}\">{{#nombreCarpeta}}{{nombreCarpeta}}{{/nombreCarpeta}}" +
+      "{{^nombreCarpeta}}{{liga}}{{/nombreCarpeta}}</a></p>" +
+      "<p>No omito comentarle que la formalización de dicho instrumento se deberá realizar a través de la plataforma " +
+      "ComprasMX el próximo {{fechaFormalizacion}}.</p>" +
+      "<p>Finalmente, le comento que se verificará que las opiniones de cumplimiento del SAT, IMSS e INFONAVIT estén " +
+      "vigentes al momento de la firma del instrumento jurídico de referencia.</p>" +
+      "<p>Cualquier duda o comentario, quedo a sus órdenes.</p>" +
+      "<p>Sin otro particular, aprovecho la ocasión para enviarle un cordial saludo.</p>"
+  },
+  {
+    id: "dpc-reenvio-dj",
+    nombre: "Contratos: reenvío a DJCC con atención de precisiones (respuesta en el hilo)",
+    areas: ["DPC"],
+    soloTexto: true,
+    avisoSoloTexto: "Usa esta plantilla al RESPONDER el correo de la DJCC con sus precisiones. Solo inserta el texto: " +
+                    "no cambia el asunto ni agrega bloque, porque la solicitud ya está registrada.",
+    campos: [
+      CAMPO_INSTRUCCION,
+      ...CAMPOS_INSTRUMENTO,
+      { id: "subcarpeta", etiqueta: "Subcarpeta con documentos adicionales (opcional)", tipo: "texto",
+        sugerencias: ["Documentos revisión DJ"],
+        ayuda: "Si agregaste documentos a la carpeta compartida. Si lo dejas vacío, ese párrafo no aparece." },
+      { id: "documentos", etiqueta: "Documentos agregados en la subcarpeta", tipo: "textoLargo", comoListaNumerada: true,
+        requerido: true, mostrarSi: { campo: "subcarpeta", conValor: true },
+        ayuda: "Uno por renglón; salen numerados." },
+      { id: "liga", etiqueta: "Liga a la carpeta (opcional, para reenviarla)", tipo: "texto",
+        placeholder: "https://imssmx-my.sharepoint.com/…",
+        patron: "^https?://\\S+$", mensajePatron: "La liga debe empezar con https:// y no llevar espacios." },
+      { id: "nombreCarpeta", etiqueta: "Nombre de la carpeta (texto del enlace, opcional)", tipo: "texto",
+        placeholder: "Documentacion_N77_Parangaricutiro" },
+      { id: "cambios", etiqueta: "Cambios realizados al proyecto (opcional)", tipo: "textoLargo", comoLista: true,
+        ayuda: "Uno por renglón; salen como viñetas. Ej.: Se modificó la declaración II.8, a fin de incluir “Demarcación Territorial” en lugar de “Alcaldía”." },
+      CAMPO_FECHA_FORMALIZACION
+    ],
+    cuerpo:
+      "<p>" + HTML_DJCC + "</p>" +
+      "<p>P r e s e n t e</p>" +
+      "<p>Estimada licenciada, por instrucciones {{instruccion}}, envío nuevamente para su consideración y " +
+      "dictaminación jurídica el proyecto de " + DESC_INSTRUMENTO + ", respecto del “{{objeto}}”, el cual incluye la " +
+      "atención de las precisiones y comentarios amablemente formulados mediante el correo que antecede.</p>" +
+      "{{#subcarpeta}}<p>Asimismo, le comento que en la carpeta compartida previamente enviada se incluyó una " +
+      "subcarpeta denominada “{{subcarpeta}}”, en la cual se adjuntó lo siguiente:</p>{{documentos}}{{/subcarpeta}}" +
+      "{{#liga}}<p>Envío nuevamente el enlace para pronta referencia: <a href=\"{{liga}}\">" +
+      "{{#nombreCarpeta}}{{nombreCarpeta}}{{/nombreCarpeta}}{{^nombreCarpeta}}{{liga}}{{/nombreCarpeta}}</a></p>{{/liga}}" +
+      "{{#cambios}}<p>Finalmente, me permito comentar lo siguiente:</p>{{cambios}}{{/cambios}}" +
+      "<p>Derivado de lo anterior, quedo en espera de su autorizada opinión, a fin de que, de estimarlo procedente, " +
+      "se emita la dictaminación jurídica y, en su caso, el visto bueno del {{documento_valor}} que nos ocupa, a fin " +
+      "de proceder a su formalización a través de la plataforma ComprasMX el próximo {{fechaFormalizacion}}.</p>" +
+      "<p>Sin otro particular, le envío un cordial saludo.</p>"
   }
 ];
