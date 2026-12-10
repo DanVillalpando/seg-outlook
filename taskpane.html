@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Seguimiento CCOPS</title>
 <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-<script src="catalogos.js?v=9"></script>
-<script src="plantillas.js?v=9"></script>
+<script src="catalogos.js?v=10"></script>
+<script src="plantillas.js?v=10"></script>
 <style>
   * { box-sizing: border-box; }
   body { font-family: "Segoe UI", Arial, sans-serif; font-size: 13px; margin: 0; padding: 14px; color: #1f1f1f; }
@@ -171,12 +171,7 @@ function seleccionarPlantilla(id) {
   dibujarCampos();
 
   if (plantillaActual) {
-    const t = plantillaActual.tipoAsunto;
-    if (![...$("tipo").options].some(o => o.value === t)) {
-      const o = document.createElement("option"); o.value = t; o.textContent = t; $("tipo").appendChild(o);
-    }
-    $("tipo").value = t;
-    $("tipo").disabled = true;                       // fijo por la plantilla
+    aplicarTipoPlantilla();
     if (plantillaActual.prioridad) $("prioridad").value = plantillaActual.prioridad;
   }
   const soloTexto = !!(plantillaActual && plantillaActual.soloTexto);
@@ -197,6 +192,19 @@ function seleccionarPlantilla(id) {
   $("preview").style.display = "none";
 }
 
+// Tipo de asunto fijado por la plantilla; puede depender de los campos ("{{#documento=convenio}}…")
+function aplicarTipoPlantilla() {
+  if (!plantillaActual || !plantillaActual.tipoAsunto) return;
+  let tipo = plantillaActual.tipoAsunto;
+  if (tipo.indexOf("{{") !== -1) tipo = rellenar(tipo, leerValores(), false).trim();
+  if (!tipo) return;
+  if (![...$("tipo").options].some(o => o.value === tipo)) {
+    const o = document.createElement("option"); o.value = tipo; o.textContent = tipo; $("tipo").appendChild(o);
+  }
+  $("tipo").value = tipo;
+  $("tipo").disabled = true;                       // fijo por la plantilla
+}
+
 /* ---------- formulario dinámico ---------- */
 // Un campo se muestra si no tiene "mostrarSi" o si el campo indicado tiene ese valor
 function campoVisible(c, valoresCrudos, profundidad = 0) {
@@ -205,6 +213,7 @@ function campoVisible(c, valoresCrudos, profundidad = 0) {
   const padre = plantillaActual.campos.find(x => x.id === c.mostrarSi.campo);
   if (padre && !campoVisible(padre, valoresCrudos, profundidad + 1)) return false;
   const actual = valoresCrudos[c.mostrarSi.campo] || "";
+  if (c.mostrarSi.conValor) return actual.trim() !== "";
   const esperado = [].concat(c.mostrarSi.valor);
   if (c.mostrarSi.contiene) return actual.split(",").some(x => esperado.includes(x));
   return esperado.includes(actual);
@@ -414,6 +423,7 @@ function rellenar(plantilla, valores, comoHtml) {
 function actualizarAutollenado() {
   if (!plantillaActual) { $("fechaHint").textContent = ""; return; }
   aplicarVisibilidad();
+  aplicarTipoPlantilla();
   const v = leerValores();
 
   if (plantillaActual.soloTexto || plantillaActual.sinBloque) { $("fechaHint").textContent = ""; return; }
@@ -643,3 +653,4 @@ Office.onReady(() => {
 </script>
 </body>
 </html>
+
