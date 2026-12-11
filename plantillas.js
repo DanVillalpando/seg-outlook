@@ -4,6 +4,7 @@
    Cada plantilla:
    - id, nombre: identificador y nombre que ve el usuario.
    - areas: áreas que la pueden usar (["*"] = todas).
+   - subareas: subjefaturas que la pueden usar (opcional; ver catalogos.js). Sin esto, la ve toda el área.
    - tipoAsunto: tipo fijo para el bloque de seguimiento (debe existir en catalogos.js).
                  Puede depender de los campos: "{{#documento=convenio}}Convenio modificatorio{{/documento}}…"
    - prioridad: prioridad sugerida (el usuario la puede cambiar).
@@ -570,6 +571,7 @@ window.PLANTILLAS = [
     id: "ciop-solicitud-temas",
     nombre: "CIOP: solicitud de temas para la próxima sesión",
     areas: ["DPC"],
+    subareas: ["SDCC"],
     tipoAsunto: "Atención de correo",
     prioridad: "Media",
     asunto: "Solicitud de temas CIOP – " + NOMBRE_SESION,
@@ -601,6 +603,7 @@ window.PLANTILLAS = [
     id: "ciop-revision-acta",
     nombre: "CIOP: envío de acta para revisión",
     areas: ["DPC"],
+    subareas: ["SDCC"],
     tipoAsunto: "Atención de correo",
     prioridad: "Media",
     asunto: "Envío de acta para revisión – " + NOMBRE_SESION + " CIOP",
@@ -632,6 +635,7 @@ window.PLANTILLAS = [
     id: "dpc-formalizado",
     nombre: "Contratos: envío de contrato o convenio formalizado al área requirente",
     areas: ["DPC"],
+    subareas: ["SDCC"],
     sinBloque: true,
     avisoSoloTexto: "Este correo es informativo: escribe el asunto y el texto, pero no agrega [SEG] ni el bloque, " +
                     "así que no se registra como pendiente.",
@@ -676,6 +680,7 @@ window.PLANTILLAS = [
     id: "dpc-revision-dj",
     nombre: "Contratos: solicitud de revisión jurídica y dictaminación (DJCC)",
     areas: ["DPC"],
+    subareas: ["SDCC"],
     tipoAsunto: TIPO_ASUNTO_INSTRUMENTO,
     prioridad: "Alta",
     asunto: "Atenta solicitud de revisión de {{documento_valor}} {{compromiso}}{{#nombreCorto}} {{nombreCorto}}{{/nombreCorto}}",
@@ -716,6 +721,7 @@ window.PLANTILLAS = [
     id: "dpc-reenvio-dj",
     nombre: "Contratos: reenvío a DJCC con atención de precisiones (respuesta en el hilo)",
     areas: ["DPC"],
+    subareas: ["SDCC"],
     soloTexto: true,
     avisoSoloTexto: "Usa esta plantilla al RESPONDER el correo de la DJCC con sus precisiones. Solo inserta el texto: " +
                     "no cambia el asunto ni agrega bloque, porque la solicitud ya está registrada.",
