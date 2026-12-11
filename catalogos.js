@@ -1,6 +1,7 @@
 /* ============================================================
    CATÁLOGOS GENERALES — edita aquí.
    - areas: opciones del combo "Mi área" (mismos valores que listaUsuarios).
+   - subareas: subjefaturas de cada área (opcional).
    - tipo: cada tipo de asunto con las áreas que lo pueden usar.
            ["*"] = todas las áreas. Ej.: ["DPC", "DSAA"].
    - accion: acciones de obra (el buscador filtra sobre esta lista).
@@ -8,6 +9,14 @@
    ============================================================ */
 window.CATALOGOS = {
   areas: ["CCOPS", "DPC", "DSAA", "DNAJ"],
+  // Subjefaturas por área: si un área aparece aquí, el panel pide elegir una antes de mostrar plantillas.
+  // En plantillas.js, una plantilla con subareas: ["SDCC"] solo la ve esa subjefatura.
+  subareas: {
+    DPC: [
+      { valor: "SDCC", texto: "SDCC – Subjefatura de División de Contratos y Convenios" },
+      { valor: "SDPC", texto: "SDPC - Subjefatura de División de Procedimientos de Contratación" }
+    ]
+  },
   tipo: [
     { valor: "Acuerdo de reunión",           areas: ["*"] },
     { valor: "Anticipo",                     areas: ["*"] },
@@ -35,3 +44,4 @@ window.CATALOGOS = {
   accion: ["N/A"],
   prioridad: ["Alta", "Media", "Baja"]
 };
+
