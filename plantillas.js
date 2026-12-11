@@ -36,6 +36,7 @@
        {{id}}         -> valor del campo (en HTML)
        {{id_texto}}   -> valor en texto (en "multiple": "A, B y C")
        {{id_valor}}   -> valor interno de la opción elegida (p. ej. siglas: "CPSI")
+       {{fecha.mes}} / {{fecha.anio}} -> mes ("noviembre") o año de un campo de fecha
        {{id.prop}}    -> propiedad extra de la opción elegida (p. ej. {{destinatario.trato}}); en un
                          "multiple" une las marcadas: "Estimada arquitecta y estimado arquitecto"
        {{_saludo}}    -> "Buenos días" / "Buenas tardes" / "Buenas noches" según la hora de inserción
@@ -73,6 +74,8 @@ const TITULARES = [
     html: "Ing. Arq. Alfredo Avelino Palacio Albor<br>Titular de la Coordinación de Construcción de Infraestructura" },
   { trato: "Estimado licenciado", valor: "CTEC", texto: "Lic. Maximiliano Ruíz Macías (Coord. Técnica de Evaluación y Control)",
     html: "Lic. Maximiliano Ruíz Macías<br>Titular de la Coordinación Técnica de Evaluación y Control" },
+  { trato: "Estimado ingeniero", valor: "DSAA", texto: "Ing. Humberto León Palomino (Div. de Seguimiento y Atención a Auditorías)",
+    html: "Ing. Humberto León Palomino<br>Titular de la División de Seguimiento y Atención a Auditorías" },
   { trato: "Estimada licenciada", valor: "DJCC", texto: "Lic. Viridiana Sánchez Limón (Div. de Dictamen Jurídico de Contratos y Convenios)",
     html: "Lic. Viridiana Sánchez Limón<br>Titular de la División de Dictamen Jurídico de Contratos y Convenios" },
   { valor: "otro", texto: "Otra persona (escribir nombre y cargo)", html: "" }
@@ -216,6 +219,13 @@ const CAMPO_INSTRUCCION = { id: "instruccion", etiqueta: "Por instrucciones de",
       html: "del Mtro. César Alexei Carrizales Mayorga, Titular de la Coordinación de Contratación de Obra Pública y Servicios" }
   ] };
 
+const CAMPO_CONDICION_PAGO = { id: "condicionPago", etiqueta: "Condición de pago", tipo: "lista", requerido: true,
+  opciones: [
+    { valor: "pu", texto: "Precios unitarios", html: "a precios unitarios" },
+    { valor: "pa", texto: "Precio alzado", html: "a precio alzado" },
+    { valor: "mixto", texto: "Mixta", html: "mixta" }
+  ] };
+
 // Datos del instrumento: contrato o convenio a un contrato (como en la carátula)
 const CAMPOS_INSTRUMENTO = [
   { id: "documento", etiqueta: "Instrumento", tipo: "lista", requerido: true,
@@ -235,12 +245,7 @@ const CAMPOS_INSTRUMENTO = [
       { valor: "obra", texto: "Obra pública" },
       { valor: "servicios", texto: "Servicios relacionados con la obra pública" }
     ] },
-  { id: "condicionPago", etiqueta: "Condición de pago", tipo: "lista", requerido: true,
-    opciones: [
-      { valor: "pu", texto: "Precios unitarios", html: "a precios unitarios" },
-      { valor: "pa", texto: "Precio alzado", html: "a precio alzado" },
-      { valor: "mixto", texto: "Mixta", html: "mixta" }
-    ] },
+  CAMPO_CONDICION_PAGO,
   { id: "numContrato", etiqueta: "Número de contrato (carátula)", tipo: "texto", requerido: true,
     placeholder: "2-26170010-4-431143" },
   { id: "objeto", etiqueta: "Objeto (sin comillas, como aparece en el contrato)", tipo: "textoLargo", requerido: true,
@@ -263,6 +268,35 @@ const CAMPO_FECHA_FORMALIZACION = { id: "fechaFormalizacion", etiqueta: "Fecha d
 
 // Dictamen Jurídico
 const HTML_DJCC = TITULARES.find(t => t.valor === "DJCC").html;
+
+/* ---------- Procedimientos de contratación (SDPC) ---------- */
+
+const CAMPOS_PROCEDIMIENTO_CONTRATACION = [
+  { id: "tipoProcedimiento", etiqueta: "Tipo de procedimiento", tipo: "lista", requerido: true,
+    opciones: [
+      { valor: "lpn", texto: "Licitación Pública Nacional" },
+      { valor: "lpi", texto: "Licitación Pública Internacional Abierta" },
+      { valor: "lpit", texto: "Licitación Pública Internacional Bajo la Cobertura de Tratados" },
+      { valor: "i3p", texto: "Invitación a Cuando Menos Tres Personas" },
+      { valor: "ad", texto: "Adjudicación Directa" }
+    ] },
+  { id: "numProcedimiento", etiqueta: "Número de procedimiento", tipo: "texto", requerido: true,
+    placeholder: "LO-50-GYR-050GYR119-T-70-2026",
+    patron: "^[A-Z]{2}-[0-9]{2}-[A-Z0-9]{3}-[A-Z0-9]+-[A-Z]-[0-9]+-[0-9]{4}$",
+    mensajePatron: "El número de procedimiento debe tener el formato LO-50-GYR-050GYR119-T-70-2026 (en mayúsculas)." },
+  CAMPO_CONDICION_PAGO,
+  { id: "objeto", etiqueta: "Objeto (sin comillas exteriores, como en la convocatoria)", tipo: "textoLargo", requerido: true,
+    placeholder: "PROYECTO INTEGRAL PARA LA OBRA DENOMINADA: …" },
+  { ...CAMPO_NOMBRE_CORTO, placeholder: "HOPE" }
+];
+// "Licitación Pública … No. LO-50-…, bajo la condición de pago mixta, relativo a “PROYECTO …”"
+const DESC_PROCEDIMIENTO =
+  "{{tipoProcedimiento_texto}} No. {{numProcedimiento}}, bajo la condición de pago {{condicionPago}}, relativo a “{{objeto}}”";
+const SUFIJO_NOMBRE_CORTO = "{{#nombreCorto}} ({{nombreCorto}}){{/nombreCorto}}";
+
+const SALA_LICITACIONES =
+  "en la Sala de Licitaciones de la Coordinación de Contratación de Obra Pública y Servicios, la cual se realizará " +
+  "a través de la Plataforma ComprasMX";
 
 window.PLANTILLAS = [
   {
@@ -758,5 +792,214 @@ window.PLANTILLAS = [
       "se emita la dictaminación jurídica y, en su caso, el visto bueno del {{documento_valor}} que nos ocupa, a fin " +
       "de proceder a su formalización a través de la plataforma ComprasMX el próximo {{fechaFormalizacion}}.</p>" +
       "<p>Sin otro particular, le envío un cordial saludo.</p>"
+  }
+  ,
+  {
+    id: "sdpc-junta-aclaraciones",
+    nombre: "Licitaciones: junta de aclaraciones (respuestas y asistente de las áreas)",
+    areas: ["DPC"],
+    subareas: ["SDPC"],
+    tipoAsunto: "Requerimiento de información",
+    prioridad: "Alta",
+    asunto: "Solicitudes de aclaración {{numJunta_texto}} Junta de Aclaraciones {{numProcedimiento}}" + SUFIJO_NOMBRE_CORTO,
+    resumen: "Solicitud a las áreas de respuestas a las preguntas de la {{numJunta_texto}} Junta de Aclaraciones del " +
+             "procedimiento {{numProcedimiento}}" + SUFIJO_NOMBRE_CORTO + " y designación de asistente; respuestas a más " +
+             "tardar el {{fechaRespuestas}} a las {{horaRespuestas}} horas.",
+    campos: [
+      CAMPO_INSTRUCCION,
+      { id: "numJunta", etiqueta: "Junta de aclaraciones", tipo: "lista", requerido: true,
+        opciones: [
+          { valor: "1", texto: "Primera" }, { valor: "2", texto: "Segunda" }, { valor: "3", texto: "Tercera" },
+          { valor: "4", texto: "Cuarta" }, { valor: "5", texto: "Quinta" }
+        ] },
+      ...CAMPOS_PROCEDIMIENTO_CONTRATACION,
+      { id: "fechaJunta", etiqueta: "Fecha de la junta", tipo: "fecha", conDia: true, requerido: true },
+      { id: "horaJunta", etiqueta: "Hora de la junta", tipo: "hora", requerido: true },
+      { id: "fechaRespuestas", etiqueta: "Fecha límite para enviar respuestas", tipo: "fecha", conDia: true,
+        requerido: true, esFechaLimite: true },
+      { id: "horaRespuestas", etiqueta: "Hora límite para enviar respuestas", tipo: "hora", requerido: true },
+      { id: "eventos", etiqueta: "Eventos adicionales", tipo: "multiple",
+        opciones: [
+          { valor: "revision", texto: "Sesión de revisión de las respuestas" },
+          { valor: "continuacion", texto: "Continuación de la junta" }
+        ] },
+      { id: "fechaRevision", etiqueta: "Fecha de la sesión de revisión", tipo: "fecha", conDia: true, requerido: true,
+        mostrarSi: { campo: "eventos", valor: "revision", contiene: true } },
+      { id: "horaRevision", etiqueta: "Hora de la sesión de revisión", tipo: "hora", requerido: true,
+        mostrarSi: { campo: "eventos", valor: "revision", contiene: true } },
+      { id: "fechaContinuacion", etiqueta: "Fecha de la continuación", tipo: "fecha", conDia: true, requerido: true,
+        mostrarSi: { campo: "eventos", valor: "continuacion", contiene: true } },
+      { id: "horaContinuacion", etiqueta: "Hora de la continuación", tipo: "hora", requerido: true,
+        mostrarSi: { campo: "eventos", valor: "continuacion", contiene: true } }
+    ],
+    cuerpo:
+      "<p>COORDINACIONES, DIVISIONES Y SUBJEFATURAS DE DIVISIÓN<br>PRESENTES</p>" +
+      "<p>Me refiero a la {{numJunta_texto}} Junta de Aclaraciones del procedimiento de contratación a través de " +
+      DESC_PROCEDIMIENTO + ".</p>" +
+      "<p>Al respecto, y por instrucciones {{instruccion}}, solicito de la manera más atenta lo siguiente:</p>" +
+      "<ol>" +
+      "<li>De conformidad con lo establecido en el artículo 35 de la LOPSRM, el o los representantes del Área " +
+      "Requirente deberán estar presentes en el evento de Junta de Aclaraciones, siendo estas las personas servidoras " +
+      "públicas que firmarán el Acta que para tal efecto se formule; por lo anterior, se solicita designar a la persona " +
+      "que asistirá al acto de la {{numJunta_texto}} Junta de Aclaraciones, programada para el {{fechaJunta}} a las " +
+      "{{horaJunta}} horas, " + SALA_LICITACIONES + ".</li>" +
+      "<li>Se envía archivo en formato Excel que contiene las solicitudes de aclaración realizadas por los licitantes, " +
+      "para que, en el ámbito de su competencia, otorguen las respuestas de forma clara y precisa a las dudas y " +
+      "planteamientos realizados por los interesados (de no existir preguntas en el ámbito de su competencia, deberá " +
+      "señalarse lo conducente).</li>" +
+      "<li>Se solicita que las respuestas sean enviadas a través de este mismo medio a más tardar el {{fechaRespuestas}} " +
+      "a las {{horaRespuestas}} horas" +
+      "{{#fechaRevision}}, para estar en posibilidad de integrarlas para la sesión de revisión de las respuestas, que se " +
+      "llevará a cabo el {{fechaRevision}} a las {{horaRevision}} horas{{/fechaRevision}}.</li>" +
+      "{{#fechaContinuacion}}<li>Asimismo, se cita a los involucrados el {{fechaContinuacion}} a las " +
+      "{{horaContinuacion}} horas, para llevar a cabo la Continuación de la {{numJunta_texto}} Junta de Aclaraciones " +
+      SALA_LICITACIONES + ".</li>{{/fechaContinuacion}}" +
+      "</ol>" +
+      "<p>Es importante destacar que la persona designada debe contar con su Firma Electrónica Avanzada “e.firma”, con " +
+      "la finalidad de firmar a través del Sistema ComprasMX una vez que concluya el evento (en la sesión de cierre).</p>" +
+      "<p>Sin más por el momento, agradecemos de antemano su valioso apoyo.</p>" +
+      "<p>Saludos cordiales.</p>"
+  },
+  {
+    id: "sdpc-evaluacion",
+    nombre: "Licitaciones: solicitud de evaluación de proposiciones al área",
+    areas: ["DPC"],
+    subareas: ["SDPC"],
+    tipoAsunto: "Requerimiento de información",
+    prioridad: "Alta",
+    asunto: "Evaluación {{numProcedimiento}}" + SUFIJO_NOMBRE_CORTO,
+    resumen: "Solicitud de evaluación {{^etapa=unica}}de la {{etapa_texto}} {{/etapa}}de las proposiciones del " +
+             "procedimiento {{numProcedimiento}}" + SUFIJO_NOMBRE_CORTO + "; área evaluadora: " +
+             "{{^destinatario=otro}}{{destinatario_valor}}{{/destinatario}}{{#destinatario=otro}}{{destNombre}}{{/destinatario}}.",
+    campos: [
+      ...CAMPOS_DESTINATARIO,
+      ...CAMPOS_PROCEDIMIENTO_CONTRATACION,
+      { id: "numProposiciones", etiqueta: "Proposiciones recibidas", tipo: "numero", requerido: true, placeholder: "11" },
+      { id: "liga", etiqueta: "Liga a la documentación de los licitantes", tipo: "texto", requerido: true,
+        placeholder: "https://imssmx-my.sharepoint.com/…",
+        patron: "^https?://\\S+$", mensajePatron: "La liga debe empezar con https:// y no llevar espacios." },
+      { id: "nombreLiga", etiqueta: "Texto del enlace (opcional)", tipo: "texto", placeholder: "DSAA" },
+      { id: "etapa", etiqueta: "Etapa a evaluar", tipo: "lista", requerido: true,
+        opciones: [
+          { valor: "unica", texto: "Evaluación sin etapas" },
+          { valor: "1", texto: "ETAPA 1" }, { valor: "2", texto: "ETAPA 2" }, { valor: "3", texto: "ETAPA 3" }
+        ] },
+      { id: "oficioSABG", etiqueta: "Oficio de autorización de la SABG (evaluación por etapas)", tipo: "texto",
+        requerido: true, placeholder: "UCP/230/251/2026",
+        mostrarSi: { campo: "etapa", valor: ["1", "2", "3"] } },
+      { id: "fechaSABG", etiqueta: "Fecha del oficio de la SABG", tipo: "fecha", requerido: true,
+        mostrarSi: { campo: "etapa", valor: ["1", "2", "3"] } },
+      { id: "oficioFisico", etiqueta: "Oficio con que se entregará la documentación en físico (opcional)", tipo: "texto",
+        placeholder: "09 53 84 61 1G61/2026/1066" },
+      { id: "fechaLimiteEval", etiqueta: "Fecha límite para la evaluación", tipo: "fecha", conDia: true,
+        requerido: true, esFechaLimite: true },
+      { id: "mencionarFecha", etiqueta: "Fecha límite en el texto", tipo: "multiple",
+        opciones: [ { valor: "si", texto: "Mencionar la fecha límite en el correo" } ],
+        ayuda: "Si no la marcas, la fecha solo se usa para el seguimiento." }
+    ],
+    cuerpo:
+      "<p>" + HTML_DESTINATARIO + "</p>" +
+      "<p>P r e s e n t e</p>" +
+      "<p>Con relación al procedimiento de contratación a través de " + DESC_PROCEDIMIENTO + ", le comento que en el " +
+      "“Acto de Presentación y Apertura de Proposiciones” " +
+      "{{#numProposiciones=1}}se recibió 1 proposición electrónica{{/numProposiciones}}" +
+      "{{^numProposiciones=1}}se recibieron {{numProposiciones}} proposiciones electrónicas{{/numProposiciones}} " +
+      "a través de la Plataforma ComprasMX.</p>" +
+      "<p>Atento a lo anterior, la documentación presentada por los licitantes se encuentra alojada en la siguiente liga " +
+      "electrónica: <a href=\"{{liga}}\">{{#nombreLiga}}{{nombreLiga}}{{/nombreLiga}}{{^nombreLiga}}{{liga}}{{/nombreLiga}}</a></p>" +
+      "<p>Lo anterior, a fin de que, en el ámbito de sus atribuciones, lleve a cabo la evaluación correspondiente " +
+      "{{^etapa=unica}}de la {{etapa_texto}} {{/etapa}}de las proposiciones presentadas por los licitantes" +
+      "{{^etapa=unica}}, misma que se realizará de conformidad con las etapas establecidas en la convocatoria, así como " +
+      "con la autorización emitida por la Secretaría Anticorrupción y Buen Gobierno mediante oficio No. {{oficioSABG}} " +
+      "de fecha {{fechaSABG}}{{/etapa}}" +
+      "{{#mencionarFecha}}, a más tardar el {{fechaLimiteEval}}{{/mencionarFecha}}.</p>" +
+      "{{#oficioFisico}}<p>En breve le será entregado de manera física el oficio {{oficioFisico}}, mediante el cual se " +
+      "remite la documentación de los licitantes.</p>{{/oficioFisico}}" +
+      "<p>Sin más por el momento, le envío un cordial saludo.</p>"
+  },
+  {
+    id: "sdpc-msppi",
+    nombre: "Licitaciones: envío mensual de información MSPPI y datos relevantes (respuesta en el hilo)",
+    areas: ["DPC"],
+    subareas: ["SDPC"],
+    soloTexto: true,
+    avisoSoloTexto: "Usa esta plantilla al REENVIAR o RESPONDER el correo con la solicitud mensual. Solo inserta el texto: " +
+                    "no cambia el asunto ni agrega bloque, porque es la entrega de lo que se pidió.",
+    campos: [
+      { ...CAMPO_INSTRUCCION, opciones: [CAMPO_INSTRUCCION.opciones[1], CAMPO_INSTRUCCION.opciones[0]] },
+      { id: "fechaCorte", etiqueta: "Fecha de corte", tipo: "fecha", requerido: true },
+      { id: "datosRelevantes", etiqueta: "Datos relevantes de contratos del mes", tipo: "lista", requerido: true,
+        opciones: [
+          { valor: "adjuntos", texto: "Se adjuntan los datos relevantes" },
+          { valor: "sinContratos", texto: "No hubo contratos adjudicados en el mes" }
+        ] }
+    ],
+    cuerpo:
+      "<p>" + TITULARES.find(t => t.valor === "DEAF").html + "</p>" +
+      "<p>Por instrucciones {{instruccion}}, y con relación al correo que antecede, envío el archivo que contiene la " +
+      "información relacionada con el seguimiento mensual a los Programas y Proyectos de Inversión que solicita la " +
+      "Secretaría de Hacienda y Crédito Público a través del portal denominado “Módulo de Seguimiento de Programas y " +
+      "Proyectos de Inversión (MSPPI)”, con fecha de corte al {{fechaCorte}}.</p>" +
+      "{{#datosRelevantes=adjuntos}}<p>Asimismo, encontrará adjuntos al presente los archivos que contienen los Datos " +
+      "Relevantes de los contratos adjudicados durante el mes de {{fechaCorte.mes}} del presente año.</p>{{/datosRelevantes}}" +
+      "{{#datosRelevantes=sinContratos}}<p>Asimismo, le informo que durante el mes de {{fechaCorte.mes}} del presente año " +
+      "no se adjudicaron contratos.</p>{{/datosRelevantes}}" +
+      "<p>Sin otro particular, quedo de usted.</p>" +
+      "<p>Saludos cordiales.</p>"
+  },
+  {
+    id: "sdpc-solicitud-cotizacion",
+    nombre: "Licitaciones: solicitud de cotización a contratista (adjudicación directa)",
+    areas: ["DPC"],
+    subareas: ["SDPC"],
+    sinBloque: true,
+    avisoSoloTexto: "Este correo va a un contratista externo: escribe el asunto y el texto, pero no agrega [SEG] ni el " +
+                    "bloque. El seguimiento del procedimiento se lleva en ComprasMX.",
+    asunto: "Solicitud de Cotización No. {{numProcedimiento}}",
+    campos: [
+      { id: "contratista", etiqueta: "Nombre del contratista (con grado o razón social)", tipo: "texto", requerido: true,
+        placeholder: "ING. NOMBRE APELLIDO APELLIDO" },
+      { id: "domicilio", etiqueta: "Domicilio", tipo: "textoLargo", requerido: true,
+        placeholder: "Calle …, No. …\nColonia …, C.P. …, Municipio, Estado",
+        ayuda: "Respeta los renglones: cada uno sale en una línea." },
+      { id: "correoContratista", etiqueta: "Correo del contratista (opcional, para el encabezado)", tipo: "texto" },
+      { id: "telefono", etiqueta: "Teléfono (opcional)", tipo: "texto" },
+      { id: "caracter", etiqueta: "Carácter de la adjudicación", tipo: "lista", requerido: true,
+        opciones: [
+          { valor: "nacional", texto: "Nacional", html: "NACIONAL" },
+          { valor: "internacional", texto: "Internacional", html: "INTERNACIONAL" }
+        ] },
+      { id: "numProcedimiento", etiqueta: "Número de procedimiento", tipo: "texto", requerido: true,
+        placeholder: "AO-50-GYR-050GYR119-N-81-2026",
+        patron: "^[A-Z]{2}-[0-9]{2}-[A-Z0-9]{3}-[A-Z0-9]+-[A-Z]-[0-9]+-[0-9]{4}$",
+        mensajePatron: "El número de procedimiento debe tener el formato AO-50-GYR-050GYR119-N-81-2026 (en mayúsculas)." },
+      CAMPO_CONDICION_PAGO,
+      { id: "objeto", etiqueta: "Trabajos (sin comillas, como en la solicitud de cotización)", tipo: "textoLargo",
+        requerido: true, placeholder: "SERVICIO DE DIRECTOR RESPONSABLE DE OBRA, …" },
+      { id: "numOficio", etiqueta: "Oficio de solicitud de cotización que se adjunta", tipo: "texto", requerido: true,
+        placeholder: "09 53 84 61 1G60/2026/0480" }
+    ],
+    cuerpo:
+      "<p>{{contratista}}<br>{{domicilio}}" +
+      "{{#correoContratista}}<br>Correo: {{correoContratista}}{{/correoContratista}}" +
+      "{{#telefono}}<br>Teléfono: {{telefono}}{{/telefono}}</p>" +
+      "<p>P r e s e n t e</p>" +
+      "<p>Con fundamento en el artículo 134 de la Constitución Política de los Estados Unidos Mexicanos; en los artículos " +
+      "27, fracción III, 43, 44 Bis y 45, fracción I, de la Ley de Obras Públicas y Servicios Relacionados con las " +
+      "Mismas y demás correlativos, así como en lo señalado en el numeral 5.21, apartado a., último párrafo, de las " +
+      "Políticas, Bases y Lineamientos en Materia de Obras Públicas y Servicios Relacionados con las Mismas del " +
+      "Instituto Mexicano del Seguro Social, la Coordinación de Contratación de Obra Pública y Servicios llevará a cabo " +
+      "el procedimiento de contratación a través de ADJUDICACIÓN DIRECTA DE CARÁCTER {{caracter}}, número " +
+      "{{numProcedimiento}}, bajo la condición de pago {{condicionPago}}, para realizar los trabajos correspondientes " +
+      "al “{{objeto}}”.</p>" +
+      "<p>Atento a lo anterior, la documentación relacionada con el presente procedimiento de contratación podrá " +
+      "obtenerla a través de su sesión en la Plataforma ComprasMX, debiendo elaborar su proposición conforme a lo " +
+      "solicitado en la Solicitud de Cotización y sus anexos, mismos que contienen las bases y requisitos de " +
+      "participación.</p>" +
+      "<p>Asimismo, se adjunta al presente correo el oficio de solicitud de cotización número {{numOficio}}.</p>" +
+      "<p>No omito comentarle que la entrega de la proposición será de forma electrónica, misma que deberá enviar a " +
+      "través del Sistema ComprasMX.</p>" +
+      "<p>Favor de acusar de recibido y confirmar la aceptación de participar en el presente procedimiento.</p>" +
+      "<p>Sin nada más que agregar, reciba un cordial saludo.</p>"
   }
 ];
