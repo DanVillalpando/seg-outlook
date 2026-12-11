@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Seguimiento CCOPS</title>
 <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-<script src="catalogos.js?v=10"></script>
-<script src="plantillas.js?v=10"></script>
+<script src="catalogos.js?v=11"></script>
+<script src="plantillas.js?v=11"></script>
 <style>
   * { box-sizing: border-box; }
   body { font-family: "Segoe UI", Arial, sans-serif; font-size: 13px; margin: 0; padding: 14px; color: #1f1f1f; }
@@ -45,6 +45,11 @@
     <label for="area" class="req">Mi área</label>
     <select id="area"></select>
     <div class="hint">Se guarda en tu buzón; solo la eliges una vez.</div>
+
+    <div id="cajaSubarea" style="display:none">
+      <label for="subarea" class="req">Subjefatura</label>
+      <select id="subarea"></select>
+    </div>
 
     <label for="plantilla">Plantilla</label>
     <select id="plantilla" disabled></select>
@@ -89,6 +94,7 @@
 
 <script>
 const CLAVE_AREA = "segArea";
+const CLAVE_SUBAREA = "segSubarea";
 const MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
 const $ = id => document.getElementById(id);
 
@@ -141,6 +147,25 @@ function llenarSelect(id, valores, textoVacio) {
 const aplicaArea = (areas, area) => areas.includes("*") || areas.includes(area);
 
 /* ---------- área, plantilla y tipo ---------- */
+// Subjefaturas del área (catalogos.js -> subareas), o [] si el área no tiene
+function subareasDe(area) {
+  return (window.CATALOGOS.subareas && window.CATALOGOS.subareas[area]) || [];
+}
+
+// Muestra u oculta el combo de subjefatura según el área
+function prepararSubarea(area, subareaGuardada) {
+  const subs = subareasDe(area);
+  if (!subs.length) {
+    $("cajaSubarea").style.display = "none";
+    $("subarea").innerHTML = "";
+    return;
+  }
+  const previa = subareaGuardada !== undefined ? subareaGuardada : $("subarea").value;
+  llenarSelect("subarea", subs, "Selecciona tu subjefatura…");
+  if (subs.some(s => (s.valor || s) === previa)) $("subarea").value = previa;
+  $("cajaSubarea").style.display = "";
+}
+
 function aplicarArea(area) {
   if (!area) {
     llenarSelect("plantilla", [], "Primero elige tu área");
@@ -150,12 +175,22 @@ function aplicarArea(area) {
     seleccionarPlantilla("");
     return;
   }
-  const plantillas = window.PLANTILLAS.filter(p => aplicaArea(p.areas, area))
-                                      .map(p => ({ valor: p.id, texto: p.nombre }));
+  const exigeSubarea = subareasDe(area).length > 0;
+  const subarea = exigeSubarea ? $("subarea").value : "";
   const previa = $("plantilla").value;
-  llenarSelect("plantilla", plantillas, "Sin plantilla (solo bloque de seguimiento)");
-  $("plantilla").disabled = false;
-  if (plantillas.some(p => p.valor === previa)) $("plantilla").value = previa;
+  if (exigeSubarea && !subarea) {
+    llenarSelect("plantilla", [], "Primero elige tu subjefatura");
+    $("plantilla").disabled = true;
+  } else {
+    // Una plantilla aplica si es del área y, si declara subareas, de la subjefatura elegida
+    const plantillas = window.PLANTILLAS
+      .filter(p => aplicaArea(p.areas, area))
+      .filter(p => !p.subareas || p.subareas.includes(subarea))
+      .map(p => ({ valor: p.id, texto: p.nombre }));
+    llenarSelect("plantilla", plantillas, "Sin plantilla (solo bloque de seguimiento)");
+    $("plantilla").disabled = false;
+    if (plantillas.some(p => p.valor === previa)) $("plantilla").value = previa;
+  }
 
   const tipoPrevio = $("tipo").value;
   const tipos = window.CATALOGOS.tipo.filter(t => aplicaArea(t.areas, area)).map(t => t.valor);
@@ -618,11 +653,19 @@ Office.onReady(() => {
 
   const areaGuardada = ajustes.get(CLAVE_AREA) || "";
   if (window.CATALOGOS.areas.includes(areaGuardada)) $("area").value = areaGuardada;
+  prepararSubarea($("area").value, ajustes.get(CLAVE_SUBAREA) || "");
   aplicarArea($("area").value);
 
   $("area").addEventListener("change", () => {
+    prepararSubarea($("area").value, "");
     aplicarArea($("area").value);
     ajustes.set(CLAVE_AREA, $("area").value);
+    ajustes.set(CLAVE_SUBAREA, $("subarea").value || "");
+    ajustes.saveAsync();
+  });
+  $("subarea").addEventListener("change", () => {
+    aplicarArea($("area").value);
+    ajustes.set(CLAVE_SUBAREA, $("subarea").value);
     ajustes.saveAsync();
   });
   $("plantilla").addEventListener("change", () => seleccionarPlantilla($("plantilla").value));
