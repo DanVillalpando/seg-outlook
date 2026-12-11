@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Seguimiento CCOPS</title>
 <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-<script src="catalogos.js?v=11"></script>
-<script src="plantillas.js?v=11"></script>
+<script src="catalogos.js?v=12"></script>
+<script src="plantillas.js?v=12"></script>
 <style>
   * { box-sizing: border-box; }
   body { font-family: "Segoe UI", Arial, sans-serif; font-size: 13px; margin: 0; padding: 14px; color: #1f1f1f; }
@@ -359,7 +359,11 @@ function leerValores() {
       const o = c.opciones.find(o => o.valor === el.value);
       if (o) { texto = o.texto; html = (o.html !== undefined) ? o.html : escapar(o.texto); opcion = o; }
     } else if (c.tipo === "fecha") {
-      if (el.value) { texto = fechaLarga(el.value, c.conDia); html = escapar(texto); }
+      if (el.value) {
+        texto = fechaLarga(el.value, c.conDia); html = escapar(texto);
+        const [fa, fm, fd] = el.value.split("-").map(Number);
+        opcion = { mes: MESES[fm - 1], anio: String(fa), dia: String(fd) };   // {{id.mes}}, {{id.anio}}
+      }
     } else if (c.tipo === "textoLargo") {
       const crudo = el.value.trim();
       if (c.comoLista || c.comoListaNumerada) {
