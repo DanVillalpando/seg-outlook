@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Seguimiento CCOPS</title>
 <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-<script src="catalogos.js?v=12"></script>
-<script src="plantillas.js?v=12"></script>
+<script src="catalogos.js?v=14"></script>
+<script src="plantillas.js?v=14"></script>
 <style>
   * { box-sizing: border-box; }
   body { font-family: "Segoe UI", Arial, sans-serif; font-size: 13px; margin: 0; padding: 14px; color: #1f1f1f; }
@@ -346,7 +346,7 @@ function leerValores() {
 
   plantillaActual.campos.forEach(c => {
     const el = $("c_" + c.id);
-    let texto = "", html = "", valor = crudos[c.id], opcion = null, marcadas = [];
+    let texto = "", html = "", valor = crudos[c.id], opcion = null, marcadas = [], cuentaRenglones = 0;
     const visible = campoVisible(c, crudos);
 
     if (!visible) {
@@ -367,10 +367,28 @@ function leerValores() {
     } else if (c.tipo === "textoLargo") {
       const crudo = el.value.trim();
       if (c.comoLista || c.comoListaNumerada) {
-        const renglones = crudo.split(/\r?\n/).map(r => r.replace(/^\s*([-•*]|\d+[.)])\s*/, "").trim()).filter(Boolean);
+        // Renglón normal = numeral; "a." o "a)" = subinciso del numeral anterior;
+        // ">" al inicio = párrafo que sigue dentro del mismo numeral (después de los subincisos).
+        const items = [];
+        crudo.split(/\r?\n/).forEach(r0 => {
+          const r = r0.trim();
+          if (!r) return;
+          const sub = r.match(/^([a-z])[.)]\s+(.*)$/i);
+          const cont = r.match(/^>\s*(.*)$/);
+          const ult = items[items.length - 1];
+          if (sub && ult) ult.subs.push(sub[2].trim());
+          else if (cont && ult) ult.cierre.push(cont[1].trim());
+          else items.push({ t: r.replace(/^([-•*]|\d+[.)])\s*/, "").trim(), subs: [], cierre: [] });
+        });
         const etq = c.comoListaNumerada ? "ol" : "ul";
-        texto = renglones.join("; ");
-        html = renglones.length ? `<${etq}>` + renglones.map(r => `<li>${escapar(r)}</li>`).join("") + `</${etq}>` : "";
+        texto = items.map(i => i.t).join("; ");
+        html = items.length ? `<${etq}>` + items.map(i =>
+          `<li>${escapar(i.t)}` +
+          (i.subs.length ? `<ol type="a">` + i.subs.map(x => `<li>${escapar(x)}</li>`).join("") + `</ol>` : "") +
+          i.cierre.map(x => `<p>${escapar(x)}</p>`).join("") +
+          `</li>`).join("") + `</${etq}>` : "";
+        cuentaRenglones = items.length;
+        opcion = { n: String(items.length) };   // {{id.n}} = número de renglones
       } else {
         texto = crudo.replace(/\s+/g, " ");
         html = escapar(crudo).replace(/\r?\n/g, "<br>");
@@ -379,7 +397,8 @@ function leerValores() {
       texto = el.value.trim();
       html = escapar(texto);
     }
-    v[c.id] = { valor, texto, html, vacio: !texto, visible, opcion, marcadas, cuenta: marcadas.length };
+    v[c.id] = { valor, texto, html, vacio: !texto, visible, opcion, marcadas,
+                cuenta: (c.tipo === "textoLargo") ? cuentaRenglones : marcadas.length };
   });
 
   // Opciones de "multiple" que toman sus datos de otros campos (ej. "Otra persona")
