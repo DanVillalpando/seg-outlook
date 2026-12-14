@@ -57,6 +57,9 @@
 // Titulares a quienes se dirigen los correos (para campos tipo "lista").
 // "trato" se usa en plantillas que abren con "Estimado arquitecto", etc. ({{destinatario.trato}}).
 // La opción "otro" permite escribir nombre y cargo (campos destNombre y destCargo).
+// Marca donde el usuario pega la liga de la carpeta (así Outlook conserva el nombre original de la carpeta)
+const LIGA_PENDIENTE = "&lt;insertar liga aquí&gt;";
+
 const TITULARES = [
   { trato: "Estimada arquitecta", valor: "CPSI", texto: "Arq. Ada Gricelda Bonifaz Villar (Coord. de Proyectos y Seguimiento Institucional)",
     html: "Arq. Ada Gricelda Bonifaz Villar<br>Titular de la Coordinación de Proyectos y Seguimiento Institucional" },
@@ -200,7 +203,7 @@ const TITULARES_MULTIPLE = [
 ];
 const CAMPOS_DESTINATARIOS_MULTIPLE = [
   { id: "destinatarios", etiqueta: "Dirigido a (puedes marcar varios)", tipo: "multiple", requerido: true,
-    opciones: TITULARES_MULTIPLE },
+    opciones: TITULARES_MULTIPLE, visibles: 2 },
   { id: "otraNombre", etiqueta: "Nombre con grado", tipo: "texto", requerido: true,
     placeholder: "Ej. Ing. Nombre Apellido Apellido", mostrarSi: { campo: "destinatarios", valor: "otro", contiene: true } },
   { id: "otraCargo", etiqueta: "Cargo", tipo: "texto", requerido: true,
@@ -781,11 +784,6 @@ window.PLANTILLAS = [
       ...CAMPOS_INSTRUMENTO,
       CAMPO_COMPROMISO,
       CAMPO_NOMBRE_CORTO,
-      { id: "liga", etiqueta: "Liga a la carpeta con la documentación soporte", tipo: "texto", requerido: true,
-        placeholder: "https://imssmx-my.sharepoint.com/…",
-        patron: "^https?://\\S+$", mensajePatron: "La liga debe empezar con https:// y no llevar espacios." },
-      { id: "nombreCarpeta", etiqueta: "Nombre de la carpeta (texto del enlace, opcional)", tipo: "texto",
-        placeholder: "Documentacion_N77_Parangaricutiro" },
       { ...CAMPO_FECHA_FORMALIZACION, esFechaLimite: true }
     ],
     cuerpo:
@@ -798,8 +796,7 @@ window.PLANTILLAS = [
       "conformidad con el modelo de {{documento_valor}} aplicable que se encuentra publicado en la plataforma " +
       "ComprasMX.</p>" +
       "<p>En la siguiente liga se integra la documentación soporte, a fin de contar con sus valiosos comentarios y/o " +
-      "visto bueno: <a href=\"{{liga}}\">{{#nombreCarpeta}}{{nombreCarpeta}}{{/nombreCarpeta}}" +
-      "{{^nombreCarpeta}}{{liga}}{{/nombreCarpeta}}</a></p>" +
+      "visto bueno: " + LIGA_PENDIENTE + "</p>" +
       "<p>No omito comentarle que la formalización de dicho instrumento se deberá realizar a través de la plataforma " +
       "ComprasMX el próximo {{fechaFormalizacion}}.</p>" +
       "<p>Finalmente, le comento que se verificará que las opiniones de cumplimiento del SAT, IMSS e INFONAVIT estén " +
@@ -824,11 +821,9 @@ window.PLANTILLAS = [
       { id: "documentos", etiqueta: "Documentos agregados en la subcarpeta", tipo: "textoLargo", comoListaNumerada: true,
         requerido: true, mostrarSi: { campo: "subcarpeta", conValor: true },
         ayuda: "Uno por renglón; salen numerados." },
-      { id: "liga", etiqueta: "Liga a la carpeta (opcional, para reenviarla)", tipo: "texto",
-        placeholder: "https://imssmx-my.sharepoint.com/…",
-        patron: "^https?://\\S+$", mensajePatron: "La liga debe empezar con https:// y no llevar espacios." },
-      { id: "nombreCarpeta", etiqueta: "Nombre de la carpeta (texto del enlace, opcional)", tipo: "texto",
-        placeholder: "Documentacion_N77_Parangaricutiro" },
+      { id: "reenviarLiga", etiqueta: "Liga a la carpeta", tipo: "multiple",
+        opciones: [ { valor: "si", texto: "Incluir párrafo para reenviar la liga" } ],
+        ayuda: "Deja el espacio <insertar liga aquí> para que pegues el vínculo de la carpeta." },
       { id: "cambios", etiqueta: "Cambios realizados al proyecto (opcional)", tipo: "textoLargo", comoLista: true,
         ayuda: "Uno por renglón; salen como viñetas. Ej.: Se modificó la declaración II.8, a fin de incluir “Demarcación Territorial” en lugar de “Alcaldía”." },
       CAMPO_FECHA_FORMALIZACION
@@ -841,8 +836,7 @@ window.PLANTILLAS = [
       "atención de las precisiones y comentarios amablemente formulados mediante el correo que antecede.</p>" +
       "{{#subcarpeta}}<p>Asimismo, le comento que en la carpeta compartida previamente enviada se incluyó una " +
       "subcarpeta denominada “{{subcarpeta}}”, en la cual se adjuntó lo siguiente:</p>{{documentos}}{{/subcarpeta}}" +
-      "{{#liga}}<p>Envío nuevamente el enlace para pronta referencia: <a href=\"{{liga}}\">" +
-      "{{#nombreCarpeta}}{{nombreCarpeta}}{{/nombreCarpeta}}{{^nombreCarpeta}}{{liga}}{{/nombreCarpeta}}</a></p>{{/liga}}" +
+      "{{#reenviarLiga}}<p>Envío nuevamente el enlace para pronta referencia: " + LIGA_PENDIENTE + "</p>{{/reenviarLiga}}" +
       "{{#cambios}}<p>Finalmente, me permito comentar lo siguiente:</p>{{cambios}}{{/cambios}}" +
       "<p>Derivado de lo anterior, quedo en espera de su autorizada opinión, a fin de que, de estimarlo procedente, " +
       "se emita la dictaminación jurídica y, en su caso, el visto bueno del {{documento_valor}} que nos ocupa, a fin " +
@@ -931,10 +925,6 @@ window.PLANTILLAS = [
       ...CAMPOS_DESTINATARIO,
       ...CAMPOS_PROCEDIMIENTO_CONTRATACION,
       { id: "numProposiciones", etiqueta: "Proposiciones recibidas", tipo: "numero", requerido: true, placeholder: "11" },
-      { id: "liga", etiqueta: "Liga a la documentación de los licitantes", tipo: "texto", requerido: true,
-        placeholder: "https://imssmx-my.sharepoint.com/…",
-        patron: "^https?://\\S+$", mensajePatron: "La liga debe empezar con https:// y no llevar espacios." },
-      { id: "nombreLiga", etiqueta: "Texto del enlace (opcional)", tipo: "texto", placeholder: "DSAA" },
       { id: "etapa", etiqueta: "Etapa a evaluar", tipo: "lista", requerido: true,
         opciones: [
           { valor: "unica", texto: "Evaluación sin etapas" },
@@ -962,7 +952,7 @@ window.PLANTILLAS = [
       "{{^numProposiciones=1}}se recibieron {{numProposiciones}} proposiciones electrónicas{{/numProposiciones}} " +
       "a través de la Plataforma ComprasMX.</p>" +
       "<p>Atento a lo anterior, la documentación presentada por los licitantes se encuentra alojada en la siguiente liga " +
-      "electrónica: <a href=\"{{liga}}\">{{#nombreLiga}}{{nombreLiga}}{{/nombreLiga}}{{^nombreLiga}}{{liga}}{{/nombreLiga}}</a></p>" +
+      "electrónica: " + LIGA_PENDIENTE + "</p>" +
       "<p>Lo anterior, a fin de que, en el ámbito de sus atribuciones, lleve a cabo la evaluación correspondiente " +
       "{{^etapa=unica}}de la {{etapa_texto}} {{/etapa}}de las proposiciones presentadas por los licitantes" +
       "{{^etapa=unica}}, misma que se realizará de conformidad con las etapas establecidas en la convocatoria, así como " +
