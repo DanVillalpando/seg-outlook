@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Seguimiento CCOPS</title>
 <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-<script src="catalogos.js?v=14"></script>
-<script src="plantillas.js?v=14"></script>
+<script src="catalogos.js?v=15"></script>
+<script src="plantillas.js?v=15"></script>
 <style>
   * { box-sizing: border-box; }
   body { font-family: "Segoe UI", Arial, sans-serif; font-size: 13px; margin: 0; padding: 14px; color: #1f1f1f; }
@@ -109,7 +109,9 @@ function escapar(t) {
 }
 function unirY(lista) {
   if (lista.length <= 1) return lista.join("");
-  return lista.slice(0, -1).join(", ") + " y " + lista[lista.length - 1];
+  // Si algún elemento ya lleva coma ("Oaxaca, Oaxaca"), se separan con punto y coma.
+  const sep = lista.some(x => x.includes(",")) ? "; " : ", ";
+  return lista.slice(0, -1).join(sep) + " y " + lista[lista.length - 1];
 }
 function aDdMmAaaa(iso) { const [a, m, d] = iso.split("-"); return `${d}/${m}/${a}`; }
 const DIAS = ["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
@@ -417,6 +419,22 @@ function leerValores() {
     d.html = d.marcadas.map(o => o.html || escapar(o.texto || "")).join("<br><br>");
     d.vacio = !d.texto;
   });
+
+  // "multiple" con formatoItem: cada opción marcada se escribe con ese formato ({{@prop}} = dato de la opción,
+  // {{campo}} = otro campo). Con comoListaNumerada sale como lista numerada.
+  plantillaActual.campos.filter(c => c.tipo === "multiple" && (c.formatoItem || c.comoListaNumerada || c.comoLista)).forEach(c => {
+    const d = v[c.id];
+    if (!d.visible || !d.marcadas.length) return;
+    const items = d.marcadas.map(o => c.formatoItem
+      ? rellenar(c.formatoItem.replace(/\{\{@(\w+)\}\}/g, (_, prop) => escapar(String(o[prop] ?? ""))), v, true)
+      : (o.html || escapar(o.texto || "")));
+    if (c.comoListaNumerada || c.comoLista) {
+      const etq = c.comoListaNumerada ? "ol" : "ul";
+      d.html = `<${etq}>` + items.map(x => `<li>${x}</li>`).join("") + `</${etq}>`;
+    } else {
+      d.html = items.join("<br><br>");
+    }
+  });
   return v;
 }
 
@@ -461,7 +479,7 @@ function rellenar(plantilla, valores, comoHtml) {
         partes = partes.filter(x => !vistos.has(x.toLowerCase()) && vistos.add(x.toLowerCase()))
                        .map(x => cuenta.get(x.toLowerCase()) > 1 ? x.split(" ").map(w => w + "s").join(" ") : x);
       }
-      partes = partes.map((x, i) => i === 0 ? x : x.charAt(0).toLowerCase() + x.slice(1));
+      if (prop === "trato") partes = partes.map((x, i) => i === 0 ? x : x.charAt(0).toLowerCase() + x.slice(1));
       dato = unirY(partes);
     } else if (v && v.opcion && v.opcion[prop] !== undefined) {
       dato = String(v.opcion[prop]);
