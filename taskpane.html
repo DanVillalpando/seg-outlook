@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Seguimiento CCOPS</title>
 <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-<script src="catalogos.js?v=15"></script>
-<script src="plantillas.js?v=15"></script>
+<script src="catalogos.js?v=16"></script>
+<script src="plantillas.js?v=16"></script>
 <style>
   * { box-sizing: border-box; }
   body { font-family: "Segoe UI", Arial, sans-serif; font-size: 13px; margin: 0; padding: 14px; color: #1f1f1f; }
@@ -16,6 +16,8 @@
   label { display: block; font-weight: 600; margin: 12px 0 4px; }
   label.chk { font-weight: 400; margin: 4px 0; display: flex; gap: 6px; align-items: flex-start; }
   label.chk input { width: auto; margin-top: 2px; }
+  .vermas { display: inline-block; margin-top: 2px; font-size: 12px; color: #0f6cbd; cursor: pointer; background: none; border: 0; padding: 0; text-decoration: underline; width: auto; }
+  input.buscar { margin-bottom: 4px; }
   select, input, textarea { width: 100%; padding: 6px 8px; font: inherit; border: 1px solid #8a8886; border-radius: 4px; background: #fff; }
   select:disabled, input:disabled { background: #f3f2f1; color: #605e5c; }
   textarea { resize: vertical; min-height: 70px; }
@@ -133,7 +135,14 @@ function sumarDiasHabiles(n) {
   }
   return isoLocal(f);
 }
-function mensaje(texto, tipo) { const m = $("msg"); m.textContent = texto; m.className = "msg " + tipo; }
+const MARCA_LIGA = "&lt;insertar liga aquí&gt;";
+function mensaje(texto, tipo) {
+  const m = $("msg");
+  if (tipo === "ok" && plantillaActual && armarCuerpoPlantilla().includes(MARCA_LIGA)) {
+    texto += " Falta la liga: copia el vínculo de la carpeta y pégalo donde dice <insertar liga aquí>.";
+  }
+  m.textContent = texto; m.className = "msg " + tipo;
+}
 function limpiarMensaje() { $("msg").className = "msg"; }
 
 function llenarSelect(id, valores, textoVacio) {
@@ -256,6 +265,22 @@ function campoVisible(c, valoresCrudos, profundidad = 0) {
   return esperado.includes(actual);
 }
 
+const LISTA_LARGA = 8;   // listas con más opciones que esto llevan buscador
+function sinAcentos(t) { return t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
+// Llena un select con las opciones que coinciden con el filtro; conserva la elegida. Devuelve cuántas quedaron.
+function llenarOpcionesLista(sel, opciones, filtro) {
+  const actual = sel.value, f = sinAcentos(filtro.trim());
+  const coincide = o => !f || sinAcentos(o.texto + " " + o.valor).includes(f);
+  // "Otra persona" siempre queda al final por si no está en la lista; la opción ya elegida no se pierde
+  const ok = opciones.filter(o => o.valor !== "otro" && (coincide(o) || o.valor === actual));
+  const otro = opciones.find(o => o.valor === "otro");
+  const n = ok.filter(coincide).length;
+  sel.innerHTML = `<option value="">${f && !n ? "Sin coincidencias" : "Selecciona…"}</option>` +
+    [...ok, ...(otro ? [otro] : [])].map(o => `<option value="${escapar(o.valor)}">${escapar(o.texto)}</option>`).join("");
+  sel.value = actual;
+  return n;
+}
+
 function valorCrudo(c) {
   const el = $("c_" + c.id);
   if (!el) return "";
@@ -289,8 +314,21 @@ function dibujarCampos() {
       if (c.placeholder) el.placeholder = c.placeholder;
     } else if (c.tipo === "lista") {
       el = document.createElement("select");
-      el.innerHTML = '<option value="">Selecciona…</option>' +
-        c.opciones.map(o => `<option value="${escapar(o.valor)}">${escapar(o.texto)}</option>`).join("");
+      llenarOpcionesLista(el, c.opciones, "");
+      // Listas largas: buscador arriba que filtra las opciones
+      if (c.opciones.length > LISTA_LARGA) {
+        const b = document.createElement("input");
+        b.type = "search"; b.className = "buscar"; b.placeholder = "Buscar por nombre, cargo o siglas…";
+        b.autocomplete = "off";
+        b.addEventListener("input", () => {
+          const n = llenarOpcionesLista(el, c.opciones, b.value);
+          if (n === 1 && b.value.trim()) {
+            const unica = c.opciones.find(o => o.valor !== "otro" && sinAcentos(o.texto + " " + o.valor).includes(sinAcentos(b.value.trim())));
+            if (unica && el.value !== unica.valor) { el.value = unica.valor; el.dispatchEvent(new Event("change")); }
+          }
+        });
+        caja.appendChild(b);
+      }
     } else if (c.tipo === "multiple") {
       el = document.createElement("div");
       c.opciones.forEach(o => {
@@ -299,6 +337,29 @@ function dibujarCampos() {
         l.innerHTML = `<input type="checkbox" value="${escapar(o.valor)}"> <span>${escapar(o.texto)}</span>`;
         el.appendChild(l);
       });
+      // visibles: N -> solo se ven las primeras N opciones (y las marcadas) con un enlace "Ver más"
+      if (c.visibles && c.opciones.length > c.visibles) {
+        const caja2 = el, extra = c.opciones.length - c.visibles;
+        let abierto = false;
+        const btn = document.createElement("button");
+        btn.type = "button"; btn.className = "vermas";
+        const pintar = () => {
+          [...caja2.querySelectorAll("label.chk")].forEach((l, i) => {
+            l.style.display = (abierto || i < c.visibles || l.querySelector("input").checked) ? "" : "none";
+          });
+          btn.textContent = abierto ? "Ver menos" : `Ver más (${extra})`;
+        };
+        btn.addEventListener("click", () => { abierto = !abierto; pintar(); });
+        el.addEventListener("change", pintar);
+        pintar();
+        caja.appendChild(el); caja.appendChild(btn);
+        el.id = idDom;
+        el.addEventListener("input", actualizarAutollenado);
+        el.addEventListener("change", actualizarAutollenado);
+        if (c.ayuda) { const a = document.createElement("div"); a.className = "hint"; a.textContent = c.ayuda; caja.appendChild(a); }
+        cont.appendChild(caja);
+        return;
+      }
     } else {
       el = document.createElement("input");
       el.type = c.tipo === "fecha" ? "date" : c.tipo === "hora" ? "time" : c.tipo === "numero" ? "number" : "text";
@@ -737,4 +798,3 @@ Office.onReady(() => {
 </script>
 </body>
 </html>
-
