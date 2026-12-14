@@ -78,6 +78,8 @@ const TITULARES = [
     html: "Ing. Humberto León Palomino<br>Titular de la División de Seguimiento y Atención a Auditorías" },
   { trato: "Estimada licenciada", valor: "DJCC", texto: "Lic. Viridiana Sánchez Limón (Div. de Dictamen Jurídico de Contratos y Convenios)",
     html: "Lic. Viridiana Sánchez Limón<br>Titular de la División de Dictamen Jurídico de Contratos y Convenios" },
+  { trato: "Estimado licenciado", valor: "CCAL", texto: "Lic. Michael Padilla Sánchez (Coord. Consultiva y Apoyo Legal)",
+    html: "Lic. Michael Padilla Sánchez<br>Titular de la Coordinación Consultiva y Apoyo Legal" },
   { valor: "otro", texto: "Otra persona (escribir nombre y cargo)", html: "" }
 ];
 
@@ -297,6 +299,60 @@ const SUFIJO_NOMBRE_CORTO = "{{#nombreCorto}} ({{nombreCorto}}){{/nombreCorto}}"
 const SALA_LICITACIONES =
   "en la Sala de Licitaciones de la Coordinación de Contratación de Obra Pública y Servicios, la cual se realizará " +
   "a través de la Plataforma ComprasMX";
+
+// ---------- Defensa: convenios de colaboración con la Secretaría de la Defensa Nacional ----------
+// lugar: como va en el asunto y en las listas; corto: para asuntos breves;
+// obra: nombre de la obra; para: cómo sigue el título del convenio después de "Convenio de Colaboración para".
+const CONVENIOS_DEFENSA = [
+  { valor: "oaxaca", texto: "Oaxaca, Oaxaca (HGR 260 camas)", lugar: "Oaxaca, Oaxaca", corto: "Oaxaca",
+    obra: "Adecuación y Complemento al Modelo de Referencia para el Desarrollo del Proyecto Ejecutivo y Construcción del Hospital General Regional de 260 Camas en Oaxaca, bajo la Modalidad de Proyecto Integral",
+    para: "la “Adecuación y Complemento al Modelo de Referencia para el Desarrollo del Proyecto Ejecutivo y Construcción del Hospital General Regional de 260 Camas en Oaxaca, bajo la Modalidad de Proyecto Integral”" },
+  { valor: "guadalupe", texto: "Guadalupe, Zacatecas (HGR 216 camas)", lugar: "Guadalupe, Zacatecas", corto: "Guadalupe",
+    obra: "Construcción del Hospital General Regional de 216 Camas en Guadalupe, Zacatecas",
+    para: "desarrollar el Proyecto Integral para la “Construcción del Hospital General Regional de 216 Camas en Guadalupe, Zacatecas”" },
+  { valor: "culiacan", texto: "Culiacán, Sinaloa (HGR 216 camas)", lugar: "Culiacán, Sinaloa", corto: "Culiacán",
+    obra: "Adecuación del Proyecto Ejecutivo y Construcción del Hospital General Regional de 216 Camas en Culiacán, Sinaloa",
+    para: "la “Adecuación del Proyecto Ejecutivo y Construcción del Hospital General Regional de 216 Camas en Culiacán, Sinaloa”" },
+  { valor: "loscabos", texto: "Los Cabos, Baja California Sur (HGR 260 camas)", lugar: "Los Cabos, Baja California Sur", corto: "Los Cabos",
+    obra: "Adecuación del Proyecto Ejecutivo y Construcción del Hospital General Regional de 260 Camas en Los Cabos, Baja California Sur",
+    para: "la “Adecuación del Proyecto Ejecutivo y Construcción del Hospital General Regional de 260 Camas en Los Cabos, Baja California Sur”" },
+  { valor: "otro", texto: "Otro convenio (escribir lugar y obra)",
+    desdeCampos: { texto: "{{otroLugar}}", lugar: "{{otroLugar}}", corto: "{{otroCorto}}", obra: "{{otraObra}}", para: "la “{{otraObra}}”" } }
+];
+const CAMPOS_CONVENIOS_DEFENSA = [
+  { id: "ordinal", etiqueta: "Convenio modificatorio", tipo: "lista", requerido: true,
+    opciones: [
+      { valor: "Primer", html: "Primer", texto: "Primero", min: "primer", plural: "primeros" },
+      { valor: "Segundo", html: "Segundo", texto: "Segundo", min: "segundo", plural: "segundos" },
+      { valor: "Tercer", html: "Tercer", texto: "Tercero", min: "tercer", plural: "terceros" },
+      { valor: "Cuarto", html: "Cuarto", texto: "Cuarto", min: "cuarto", plural: "cuartos" }
+    ],
+    ayuda: "Si los convenios no van en el mismo número de modificatorio, manda un correo por cada uno." },
+  { id: "convenios", etiqueta: "Convenios de colaboración (puedes marcar varios)", tipo: "multiple", requerido: true,
+    opciones: CONVENIOS_DEFENSA },
+  { id: "otroLugar", etiqueta: "Lugar", tipo: "texto", requerido: true, placeholder: "Ej. Tapachula, Chiapas",
+    mostrarSi: { campo: "convenios", valor: "otro", contiene: true } },
+  { id: "otroCorto", etiqueta: "Lugar corto (para el asunto)", tipo: "texto", requerido: true, placeholder: "Ej. Tapachula",
+    mostrarSi: { campo: "convenios", valor: "otro", contiene: true } },
+  { id: "otraObra", etiqueta: "Nombre de la obra (sin comillas)", tipo: "textoLargo", requerido: true,
+    placeholder: "Construcción del Hospital General Regional de …",
+    mostrarSi: { campo: "convenios", valor: "otro", contiene: true } }
+];
+// Campos de convenios con el formato de renglón de cada plantilla
+const camposConveniosDefensa = (formatoItem) =>
+  CAMPOS_CONVENIOS_DEFENSA.map(c => c.id === "convenios" ? { ...c, formatoItem, comoListaNumerada: true } : c);
+const DESTINATARIO_CCAL = [
+  { ...CAMPOS_DESTINATARIO[0], opciones: [TITULARES.find(t => t.valor === "CCAL"), ...TITULARES.filter(t => t.valor !== "CCAL")] },
+  ...CAMPOS_DESTINATARIO.slice(1)
+];
+const CAMPOS_FECHA_COMENTARIOS = [
+  { id: "fechaRespuesta", etiqueta: "Fecha límite para recibir comentarios", tipo: "fecha", conDia: true,
+    requerido: true, esFechaLimite: true },
+  { id: "mencionarFecha", etiqueta: "Fecha límite en el texto", tipo: "multiple",
+    opciones: [ { valor: "si", texto: "Mencionar la fecha límite en el correo" } ],
+    ayuda: "Si no la marcas, la fecha solo se usa para el seguimiento." }
+];
+const PLURAL_CONVENIOS = "{{#convenios=varios}}s{{/convenios}}";
 
 window.PLANTILLAS = [
   {
@@ -1111,5 +1167,74 @@ window.PLANTILLAS = [
       "archivos adjuntos no rebasen la capacidad máxima de 8 MB que el sistema Outlook soporta por cada mensaje.</p>" +
       "<p>Sin más por el momento, agradezco de antemano la atención al presente correo electrónico.</p>" +
       "<p>Saludos cordiales.</p>"
+  },
+  {
+    id: "def-remision-convenios",
+    nombre: "Defensa: remisión de proyectos de convenio modificatorio para revisión jurídica",
+    areas: ["DPC"],
+    subareas: ["DEF"],
+    tipoAsunto: "Convenio modificatorio",
+    prioridad: "Media",
+    asunto: "Convenio" + PLURAL_CONVENIOS + " Modificatorio" + PLURAL_CONVENIOS +
+            " {{#convenios=uno}}al{{/convenios}}{{#convenios=varios}}a los{{/convenios}} Convenio" + PLURAL_CONVENIOS +
+            " de Colaboración para {{convenios.lugar}}",
+    resumen: "Remisión a {{^destinatario=otro}}{{destinatario_valor}}{{/destinatario}}{{#destinatario=otro}}{{destNombre}}{{/destinatario}} {{#convenios=uno}}del proyecto de {{ordinal.min}} convenio modificatorio{{/convenios}}" +
+             "{{#convenios=varios}}de los proyectos de {{ordinal.plural}} convenios modificatorios{{/convenios}} " +
+             "con la Defensa ({{convenios.corto}}) para su revisión jurídica; comentarios a más tardar el {{fechaRespuesta}}.",
+    campos: [
+      ...DESTINATARIO_CCAL,
+      ...camposConveniosDefensa("{{ordinal}} Convenio Modificatorio al Convenio de Colaboración para {{@para}}."),
+      ...CAMPOS_FECHA_COMENTARIOS
+    ],
+    cuerpo:
+      "<p>" + HTML_DESTINATARIO + "</p>" +
+      "<p>P r e s e n t e</p>" +
+      "<p>Me permito remitir a su amable consideración " +
+      "{{#convenios=uno}}el proyecto de convenio que se indica a continuación, que, en su caso, suscribirían{{/convenios}}" +
+      "{{#convenios=varios}}los proyectos de convenio que se listan a continuación, que, en su caso, suscribirían{{/convenios}} " +
+      "servidores públicos de este Instituto, encabezados por nuestro Director General, así como personal adscrito a la " +
+      "Secretaría de la Defensa Nacional:</p>" +
+      "{{convenios}}" +
+      "{{#mencionarFecha}}<p>Mucho agradeceré que, en su caso, sus comentarios se remitan a más tardar el {{fechaRespuesta}}, " +
+      "a fin de continuar con las gestiones para su formalización.</p>{{/mencionarFecha}}" +
+      "<p>Sin otro particular, saludos cordiales.</p>"
+  },
+  {
+    id: "def-oficios-revision",
+    nombre: "Defensa: propuestas de oficios para revisión jurídica, previo a firma",
+    areas: ["DPC"],
+    subareas: ["DEF"],
+    tipoAsunto: "Convenio modificatorio",
+    prioridad: "Media",
+    asunto: "Oficios para revisión – Convenio" + PLURAL_CONVENIOS + " Modificatorio" + PLURAL_CONVENIOS +
+            " con la Defensa ({{convenios.corto}})",
+    resumen: "Envío a {{^destinatario=otro}}{{destinatario_valor}}{{/destinatario}}{{#destinatario=otro}}{{destNombre}}{{/destinatario}} de las propuestas de oficios para revisión, previo a la firma, para formalizar " +
+             "{{#convenios=uno}}el {{ordinal.min}} convenio modificatorio{{/convenios}}{{#convenios=varios}}los {{ordinal.plural}} convenios modificatorios{{/convenios}} " +
+             "con la Defensa ({{convenios.corto}}); comentarios a más tardar el {{fechaRespuesta}}.",
+    campos: [
+      ...DESTINATARIO_CCAL,
+      ...camposConveniosDefensa("{{@lugar}}: “{{@obra}}”."),
+      { id: "firmante", etiqueta: "Firma que se gestionará", tipo: "texto", requerido: true,
+        placeholder: "del Titular", sugerencias: ["del Titular", "del Director General", "del Titular de la Unidad"],
+        ayuda: "Completa la frase «previo a gestionar la firma …»." },
+      ...CAMPOS_FECHA_COMENTARIOS
+    ],
+    cuerpo:
+      "<p>" + HTML_DESTINATARIO + "</p>" +
+      "<p>P r e s e n t e</p>" +
+      "<p>Por este medio, le comparto en archivos electrónicos " +
+      "{{#convenios=uno}}la propuesta de oficio correspondiente a la acción de obra que se describe{{/convenios}}" +
+      "{{#convenios=varios}}las propuestas de oficios correspondientes a las acciones de obra que se describen{{/convenios}} " +
+      "a continuación, a efecto de que pueda revisarla{{#convenios=varios}}s{{/convenios}} y, en su caso, emitir los comentarios " +
+      "que considere pertinentes, previo a gestionar la firma {{firmante}} para la formalización " +
+      "{{#convenios=uno}}del respectivo {{ordinal}} Convenio Modificatorio{{/convenios}}" +
+      "{{#convenios=varios}}de los respectivos Convenios Modificatorios{{/convenios}} al Convenio de Colaboración con la " +
+      "Secretaría de la Defensa Nacional:</p>" +
+      "{{convenios}}" +
+      "<p>Agradezco su apoyo con la revisión de los documentos" +
+      "{{#mencionarFecha}}, de ser posible a más tardar el {{fechaRespuesta}}{{/mencionarFecha}}" +
+      ", a fin de estar en posibilidad de continuar con las gestiones necesarias para su formalización.</p>" +
+      "<p>Saludos cordiales.</p>"
   }
 ];
+
