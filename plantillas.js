@@ -1002,4 +1002,114 @@ window.PLANTILLAS = [
       "<p>Favor de acusar de recibido y confirmar la aceptación de participar en el presente procedimiento.</p>" +
       "<p>Sin nada más que agregar, reciba un cordial saludo.</p>"
   }
+  ,
+  {
+    id: "im-consultas-contratistas",
+    nombre: "Investigación de mercado: consultas de posibles contratistas al área requirente",
+    areas: ["DPC"],
+    subareas: ["IM"],
+    tipoAsunto: "Requerimiento de información",
+    prioridad: "Alta",
+    asunto: "Consultas de posibles contratistas – Investigación de Mercado #{{numIM}}, Oficio No. {{oficioIM}}",
+    resumen: "Solicitud a {{^destinatario=otro}}{{destinatario_valor}}{{/destinatario}}{{#destinatario=otro}}{{destNombre}}{{/destinatario}} " +
+             "de respuestas a {{numConsultas}} consulta{{^numConsultas=1}}s{{/numConsultas}} de posibles contratistas de la " +
+             "Investigación de Mercado #{{numIM}}; respuestas a más tardar el {{fechaRespuesta}} a las {{horaRespuesta}} horas.",
+    campos: [
+      ...CAMPOS_DESTINATARIO,
+      { ...CAMPO_INSTRUCCION, opciones: [CAMPO_INSTRUCCION.opciones[1], CAMPO_INSTRUCCION.opciones[0]] },
+      { id: "numIM", etiqueta: "Número de investigación de mercado", tipo: "texto", requerido: true,
+        placeholder: "130/2026", patron: "^[0-9]+/20[0-9]{2}$", mensajePatron: "El número debe tener el formato 130/2026." },
+      { id: "oficioIM", etiqueta: "Oficio de solicitud de la investigación", tipo: "texto", requerido: true,
+        placeholder: "09 53 84 61 1G61/2026/0905" },
+      { id: "objeto", etiqueta: "Trabajos o servicios (sin comillas)", tipo: "textoLargo", requerido: true,
+        placeholder: "SERVICIO DE DIRECTOR RESPONSABLE DE OBRA, …" },
+      { id: "escenarios", etiqueta: "Escenarios de plazo de ejecución (opcional)", tipo: "texto",
+        placeholder: "40 y 60 días naturales",
+        ayuda: "Si la investigación tiene escenarios. Si lo dejas vacío, esa frase no aparece." },
+      { id: "fechaEnvioCotizacion", etiqueta: "Fecha en que se envió la solicitud de cotización", tipo: "fecha", requerido: true },
+      { id: "fechaLimiteConsultas", etiqueta: "Fecha límite para remitir consultas", tipo: "fecha", requerido: true },
+      { id: "fechaLimiteCotizacion", etiqueta: "Fecha límite para remitir la cotización", tipo: "fecha", requerido: true },
+      { id: "numConsultas", etiqueta: "Consultas recibidas", tipo: "numero", requerido: true, placeholder: "17" },
+      { id: "fechaRespuesta", etiqueta: "Fecha límite para que el área responda", tipo: "fecha", conDia: true,
+        requerido: true, esFechaLimite: true },
+      { id: "horaRespuesta", etiqueta: "Hora límite para que el área responda", tipo: "hora", requerido: true },
+      { id: "precisiones", etiqueta: "Precisiones (opcional)", tipo: "textoLargo", comoLista: true,
+        ayuda: "Una por renglón; salen como viñetas. Ej.: La consulta 16 se refiere al formato de cotización y será atendida por la DIMOP." }
+    ],
+    cuerpo:
+      "<p>" + HTML_DESTINATARIO + "</p>" +
+      "<p>P r e s e n t e</p>" +
+      "<p>Por instrucciones {{instruccion}}, me refiero a la solicitud de elaboración de la Investigación de Mercado " +
+      "#{{numIM}} (oficio No. {{oficioIM}}) para la contratación de los trabajos y/o servicios del “{{objeto}}”" +
+      "{{#escenarios}}, en sus escenarios de plazo de ejecución de {{escenarios}}{{/escenarios}}.</p>" +
+      "<p>Sobre el particular, le informo que la solicitud de cotización se envió a los posibles contratistas el " +
+      "{{fechaEnvioCotizacion}}, con fecha límite para remitir consultas el {{fechaLimiteConsultas}} y para remitir la " +
+      "cotización el {{fechaLimiteCotizacion}}. Dentro del plazo de consultas " +
+      "{{#numConsultas=1}}se recibió 1 consulta{{/numConsultas}}" +
+      "{{^numConsultas=1}}se recibieron {{numConsultas}} consultas{{/numConsultas}} de parte de los posibles contratistas.</p>" +
+      "<p>En virtud de lo anterior, y de conformidad con la actividad 12 y el numeral 5.5.10 del “Procedimiento para la " +
+      "elaboración de investigaciones de mercado” 1CG0-003-001 vigente, solicito atentamente su apoyo para que las áreas " +
+      "a su cargo emitan la respuesta a cada una de las consultas, en el ámbito de sus respectivas competencias, a más " +
+      "tardar el {{fechaRespuesta}} a las {{horaRespuesta}} horas, a efecto de difundirlas a todos los posibles " +
+      "contratistas antes del cierre del periodo de cotización y estar en condiciones de continuar con los trabajos de " +
+      "investigación de mercado. Las respuestas pueden registrarse en la columna «ACLARACIONES / RESPUESTA DEL ÁREA " +
+      "REQUIRENTE» del formato en Excel adjunto al presente.</p>" +
+      "{{#precisiones}}<p>Asimismo, me permito hacer las precisiones siguientes:</p>{{precisiones}}{{/precisiones}}" +
+      "<p>Se requiere de su invaluable apoyo para que, al momento de emitir sus respuestas vía correo institucional, los " +
+      "archivos adjuntos no rebasen la capacidad máxima de 8 MB que el sistema Outlook soporta por cada mensaje.</p>" +
+      "<p>Sin más por el momento, agradezco de antemano la atención al presente correo electrónico.</p>" +
+      "<p>Saludos cordiales.</p>"
+  },
+  {
+    id: "im-info-complementaria",
+    nombre: "Investigación de mercado: solicitud de información complementaria al área requirente",
+    areas: ["DPC"],
+    subareas: ["IM"],
+    tipoAsunto: "Requerimiento de información",
+    prioridad: "Alta",
+    asunto: "Solicitud de información complementaria – Investigación de Mercado{{#numIM}} #{{numIM}}{{/numIM}}, Oficio No. {{oficioIM}}",
+    resumen: "Solicitud a {{^destinatario=otro}}{{destinatario_valor}}{{/destinatario}}{{#destinatario=otro}}{{destNombre}}{{/destinatario}} " +
+             "de información complementaria ({{requerimientos.n}} punto{{^requerimientos=uno}}s{{/requerimientos}}) para la " +
+             "Investigación de Mercado{{#numIM}} #{{numIM}}{{/numIM}} del oficio {{oficioIM}}; a más tardar el {{fechaRespuesta}}.",
+    campos: [
+      ...CAMPOS_DESTINATARIO,
+      { ...CAMPO_INSTRUCCION, opciones: [CAMPO_INSTRUCCION.opciones[1], CAMPO_INSTRUCCION.opciones[0]] },
+      { id: "oficioIM", etiqueta: "Oficio de solicitud de la investigación", tipo: "texto", requerido: true,
+        placeholder: "09 53 84 61 1G61/2026/1041" },
+      { id: "numIM", etiqueta: "Número de investigación de mercado (opcional)", tipo: "texto",
+        placeholder: "130/2026", patron: "^[0-9]+/20[0-9]{2}$", mensajePatron: "El número debe tener el formato 130/2026.",
+        ayuda: "Si ya se asignó. Si lo dejas vacío, el correo solo cita el oficio." },
+      { id: "objeto", etiqueta: "Trabajos o servicios (sin comillas)", tipo: "textoLargo", requerido: true,
+        placeholder: "LOS TRABAJOS EXTRAORDINARIOS DERIVADOS DE …" },
+      { id: "oficioRelacionado", etiqueta: "Oficio relacionado que cita la solicitud (opcional)", tipo: "texto",
+        placeholder: "09538461 G78/2026/0699" },
+      { id: "requerimientos", etiqueta: "Información que se solicita", tipo: "textoLargo", comoListaNumerada: true, requerido: true,
+        ayuda: "Un punto por renglón (se numeran solos). Para incisos, empieza el renglón con «a.», «b.»… " +
+               "Para un párrafo que cierra el punto después de los incisos, empiézalo con «>»." },
+      { id: "fechaRespuesta", etiqueta: "Fecha límite para enviar la información", tipo: "fecha", conDia: true,
+        requerido: true, esFechaLimite: true }
+    ],
+    cuerpo:
+      "<p>" + HTML_DESTINATARIO + "</p>" +
+      "<p>P r e s e n t e</p>" +
+      "<p>Por instrucciones {{instruccion}}, me refiero a la solicitud de elaboración de la Investigación de Mercado" +
+      "{{#numIM}} #{{numIM}}{{/numIM}} (oficio No. {{oficioIM}}) para la contratación de “{{objeto}}”" +
+      "{{#oficioRelacionado}}, así como al oficio No. {{oficioRelacionado}} referido en la misma{{/oficioRelacionado}}.</p>" +
+      "<p>Sobre el particular, y de conformidad con los numerales 5.12.1, 5.12.2, segundo párrafo, y 5.12.4 de las " +
+      "Políticas, Bases y Lineamientos en Materia de Obras Públicas y Servicios Relacionados con las Mismas del IMSS " +
+      "(POBALINES), solicito atentamente se proporcione la siguiente información complementaria y adicional para la " +
+      "Investigación de Mercado antes citada:</p>" +
+      "{{requerimientos}}" +
+      "<p>Por lo antes expuesto, solicito atentamente su apoyo para que se realicen las aclaraciones correspondientes y se " +
+      "envíen los archivos en formato PDF (rubricados por los servidores públicos facultados del área requirente) y en " +
+      "Word/Excel, por este mismo medio y/o de forma física, de acuerdo con el numeral 5.12.4 de las POBALINES, a más " +
+      "tardar el {{fechaRespuesta}}, a efecto de contar con los elementos necesarios para iniciar los trabajos de la " +
+      "investigación de mercado, considerando el plazo establecido en el segundo párrafo del numeral 5.12.2 y en el " +
+      "numeral 5.12.3 de las POBALINES, así como en el numeral 6 del “Procedimiento para la elaboración de " +
+      "investigaciones de mercado” 1CG0-003-001 vigente.</p>" +
+      "<p>Se requiere de su invaluable apoyo para que, al momento de emitir sus respuestas vía correo institucional, los " +
+      "archivos adjuntos no rebasen la capacidad máxima de 8 MB que el sistema Outlook soporta por cada mensaje.</p>" +
+      "<p>Sin más por el momento, agradezco de antemano la atención al presente correo electrónico.</p>" +
+      "<p>Saludos cordiales.</p>"
+  }
 ];
