@@ -15,7 +15,8 @@ window.CATALOGOS = {
     DPC: [
       { valor: "SDCC", texto: "SDCC – Subjefatura de División de Contratos y Convenios" },
       { valor: "SDPC", texto: "SDPC" },
-      { valor: "IM", texto: "Investigación de Mercado" }
+      { valor: "IM", texto: "Investigación de Mercado" },
+      { valor: "DEF", texto: "Defensa" }
     ]
   },
   tipo: [
