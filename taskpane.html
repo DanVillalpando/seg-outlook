@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Seguimiento CCOPS</title>
 <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-<script src="catalogos.js?v=16"></script>
-<script src="plantillas.js?v=16"></script>
+<script src="catalogos.js?v=17"></script>
+<script src="plantillas.js?v=17"></script>
 <style>
   * { box-sizing: border-box; }
   body { font-family: "Segoe UI", Arial, sans-serif; font-size: 13px; margin: 0; padding: 14px; color: #1f1f1f; }
@@ -511,7 +511,8 @@ function saludoSegunHora() {
   return h < 12 ? "Buenos días" : h < 19 ? "Buenas tardes" : "Buenas noches";
 }
 
-function rellenar(plantilla, valores, comoHtml) {
+// negritas (opcional): Set con los ids de campo que se escriben en negritas (solo en el cuerpo HTML)
+function rellenar(plantilla, valores, comoHtml, negritas) {
   plantilla = plantilla.replace(/\{\{_saludo\}\}/g, saludoSegunHora());
   const reSeccion = /\{\{([#^])(\w+)(?:=([\w-]+))?\}\}([\s\S]*?)\{\{\/\2\}\}/g;
   let s = plantilla, previo;
@@ -551,9 +552,14 @@ function rellenar(plantilla, valores, comoHtml) {
     const v = valores[id];
     if (!v) return "";
     if (sufijo === "_valor") return comoHtml ? escapar(v.valor) : v.valor;
-    if (sufijo === "_texto" || !comoHtml) return comoHtml ? escapar(v.texto) : v.texto;
-    return v.html;
+    if (sufijo === "_texto" || !comoHtml) {
+      const t = comoHtml ? escapar(v.texto) : v.texto;
+      return comoHtml && negritas && negritas.has(id) && t ? `<b>${t}</b>` : t;
+    }
+    return negritas && negritas.has(id) && v.html ? `<b>${v.html}</b>` : v.html;
   });
+  // Une negritas pegadas: <b>12</b>/<b>2026</b> -> <b>12/2026</b>
+  if (negritas) s = s.replace(/<\/b>([ \/,-]|&nbsp;)<b>/g, "$1");
   return s;
 }
 
@@ -631,7 +637,10 @@ function validar() {
 
 function armarCuerpoPlantilla() {
   if (!plantillaActual) return "";
-  const html = rellenar(plantillaActual.cuerpo, leerValores(), true);
+  // Campos en negritas: lista general de plantillas.js + los que agregue o quite cada plantilla
+  const negritas = new Set([...(window.NEGRITAS || []), ...(plantillaActual.negritas || [])]);
+  (plantillaActual.sinNegritas || []).forEach(id => negritas.delete(id));
+  const html = rellenar(plantillaActual.cuerpo, leerValores(), true, negritas);
   return `<div style="font-family:Aptos,Calibri,Arial,sans-serif;font-size:11pt">${html}</div><div><br></div>`;
 }
 
