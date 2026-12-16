@@ -68,6 +68,7 @@ window.NEGRITAS = [
   "fechaFirma", "fechaFormalizacion",
   "fechaJunta", "horaJunta", "fechaRespuestas", "horaRespuestas", "fechaRevision", "horaRevision",
   "fechaContinuacion", "horaContinuacion", "fechaLimiteEval", "fechaSABG", "fechaCorte",
+  "fechaProgramada", "horaSesion",
   "fechaEnvioCotizacion", "fechaLimiteConsultas", "fechaLimiteCotizacion", "fechaRespuesta", "horaRespuesta",
   // Números, folios y oficios
   "folio", "clave", "numSesion", "anioSesion", "tipoSesion",
@@ -709,6 +710,44 @@ window.PLANTILLAS = [
       "solicitando, en su caso, que sea remitido con el soporte correspondiente, con la finalidad de consolidar y " +
       "preparar la carpeta de manera oportuna.</p>" +
       "<p>No omito mencionar que la fecha límite para la recepción de asuntos será el {{fechaLimiteTemas}}.</p>" +
+      "<p>Sin otro particular, hago propicia la ocasión para enviarles un cordial saludo.</p>" +
+      "<p>A t e n t a m e n t e,</p>"
+  },
+  {
+    id: "ciop-diferimiento",
+    nombre: "CIOP: aviso de sesión diferida",
+    areas: ["DPC"],
+    subareas: ["SDCC"],
+    sinBloque: true,
+    asunto: "Se difiere la " + NOMBRE_SESION + " CIOP",
+    campos: [
+      ...CAMPOS_SESION_CIOP,
+      { id: "fechaProgramada", etiqueta: "Fecha para la que estaba programada", tipo: "fecha", requerido: true },
+      { id: "nuevamente", etiqueta: "Diferimientos anteriores", tipo: "multiple",
+        opciones: [ { valor: "si", texto: "Ya se había diferido antes (agrega «nuevamente»)" } ],
+        ayuda: "Si ya se había diferido, pon arriba la última fecha que se avisó." },
+      { id: "motivo", etiqueta: "Motivo", tipo: "texto", requerido: true, placeholder: "motivos de agenda",
+        sugerencias: ["motivos de agenda", "causas de fuerza mayor", "la falta de quórum"] },
+      { id: "fechaSesion", etiqueta: "Nueva fecha de la sesión", tipo: "fecha", conDia: true, requerido: true },
+      { id: "horaSesion", etiqueta: "Hora", tipo: "hora", requerido: true },
+      { id: "lugar", etiqueta: "Lugar", tipo: "texto", requerido: true,
+        placeholder: "la sala de juntas del PH, del edificio Durango 291, Colonia Roma Norte, Alcaldía Cuauhtémoc",
+        sugerencias: ["la sala de juntas del PH, del edificio Durango 291, Colonia Roma Norte, Alcaldía Cuauhtémoc"] },
+      { id: "virtual", etiqueta: "Modalidad", tipo: "multiple",
+        opciones: [ { valor: "si", texto: "Hay asistentes en modalidad virtual" } ],
+        ayuda: "Agrega «en modalidad presencial o virtual, en el caso de quienes así lo determinaron e informaron»." }
+    ],
+    cuerpo:
+      "<p>Estimados Miembros Titulares, Suplentes e Invitados del<br>Comité Institucional de Obras Públicas (CIOP)</p>" +
+      "<p>{{_saludo}}</p>" +
+      "<p>" + INSTRUCCION_SECRETARIO + ", con fundamento en la sexta viñeta del numeral 7.3.2 “Funciones del " +
+      "Secretario Técnico” del Manual de Integración y Funcionamiento de los Comités de Obras Públicas del IMSS, me " +
+      "permito informarles que la " + NOMBRE_SESION + " del CIOP, programada para el {{fechaProgramada}}, se difiere" +
+      "{{#nuevamente}} nuevamente{{/nuevamente}} por {{motivo}}, para llevarse a cabo el próximo {{fechaSesion}} a las " +
+      "{{horaSesion}} horas, en {{lugar}}.</p>" +
+      "<p>Derivado de lo anterior, se agradece su comprensión y amable apoyo para contar con su asistencia a la reunión " +
+      "de referencia{{#virtual}} en modalidad presencial o virtual, en el caso de quienes así lo determinaron e " +
+      "informaron{{/virtual}}.</p>" +
       "<p>Sin otro particular, hago propicia la ocasión para enviarles un cordial saludo.</p>" +
       "<p>A t e n t a m e n t e,</p>"
   },
