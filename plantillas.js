@@ -57,6 +57,26 @@
 // Titulares a quienes se dirigen los correos (para campos tipo "lista").
 // "trato" se usa en plantillas que abren con "Estimado arquitecto", etc. ({{destinatario.trato}}).
 // La opción "otro" permite escribir nombre y cargo (campos destNombre y destCargo).
+// ---------- Negritas ----------
+// Campos que se escriben en negritas en el cuerpo del correo (no en el asunto, el resumen ni el bloque).
+// Para agregar uno, pon su id aquí. Una plantilla puede sumar otros con  negritas: ["id"]
+// o quitar alguno con  sinNegritas: ["id"].  Para resaltar texto fijo, usa <b>…</b> en el cuerpo.
+window.NEGRITAS = [
+  // Fechas y horas
+  "fechaReunion", "horaInicio", "horaFin", "fechaEntrega", "nuevaFecha", "fechaLimite", "horaLimite",
+  "fechaSesion", "fechaLimiteTemas", "fechaCelebrada", "fechaLimiteComentarios",
+  "fechaFirma", "fechaFormalizacion",
+  "fechaJunta", "horaJunta", "fechaRespuestas", "horaRespuestas", "fechaRevision", "horaRevision",
+  "fechaContinuacion", "horaContinuacion", "fechaLimiteEval", "fechaSABG", "fechaCorte",
+  "fechaEnvioCotizacion", "fechaLimiteConsultas", "fechaLimiteCotizacion", "fechaRespuesta", "horaRespuesta",
+  // Números, folios y oficios
+  "folio", "clave", "numSesion", "anioSesion", "tipoSesion",
+  "numContrato", "numConvenio", "compromiso", "numProcedimiento", "numProposiciones",
+  "oficioSABG", "oficioFisico", "numOficio", "numIM", "oficioIM", "oficioRelacionado", "numConsultas",
+  // Datos clave
+  "subcarpeta"
+];
+
 // Marca donde el usuario pega la liga de la carpeta (así Outlook conserva el nombre original de la carpeta)
 const LIGA_PENDIENTE = "&lt;insertar liga aquí&gt;";
 
